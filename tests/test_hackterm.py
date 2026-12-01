@@ -54,8 +54,21 @@ SCENES = {
 }
 
 
+# The header shows the version. Frames are drawn with this fixed one, so bumping the version
+# for a release doesn't change them.
+FRAME_VERSION = "0.0.5"
+
+
 def run_scene(size, seconds, keys, setup, seed=1, every=0.1):
     """Run a scene headlessly and return the sha256 of every frame drawn, in one digest."""
+    real_version, hk.__version__ = hk.__version__, FRAME_VERSION
+    try:
+        return _run_scene(size, seconds, keys, setup, seed, every)
+    finally:
+        hk.__version__ = real_version
+
+
+def _run_scene(size, seconds, keys, setup, seed, every):
     hk.R.seed(seed)
     CLOCK["t"] = 0.0
     app = hk.App(boot=setup.get("boot", True))

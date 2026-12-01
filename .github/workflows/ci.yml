@@ -1,0 +1,35 @@
+name: ci
+
+# Tests on every push and pull request, and before every release (release.yml calls this).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (Python ${{ matrix.python }})
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.8", "3.14"]   # oldest and newest supported
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+
+      - name: Compile, with warnings as errors
+        run: uv run --no-project --python "${{ matrix.python }}" python -W error -m py_compile hackterm.py tests/test_hackterm.py
+
+      - name: Tests (frames, keys, CLI, terminal restore on a real pty)
+        run: uv run --no-project --python "${{ matrix.python }}" python -m unittest discover -s tests -v

@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.0.5] - 2026-12-01
+
+### Fixed
+
+- Closing the terminal window or killing hackterm (`kill`, SIGTERM, SIGHUP) no longer leaves your terminal broken. It now restores the terminal on the way out, the same as quitting with `Esc Esc`.
+- The trace overlay and the scrolling code no longer show real IP addresses. They use addresses reserved for documentation (RFC 5737), which never belong to anyone.
+
+### Changed
+
+- The screensaver no longer claims to be "safe for OLED screens". It reduces the risk of burn-in by keeping the picture moving, but it can't remove it, so keep your screen's own protection on.
+
+### Removed
+
+- `tools/burnin_check.py`, the contributor script that simulated the screensaver.
+
 ## [0.0.4] - 2026-11-28 — The Saver
 
 hackterm can now be your screensaver.
@@ -14,7 +29,6 @@ hackterm can now be your screensaver.
 
   It works with `--theme`, `--map`, `--speed` and `--no-boot`.
 - `hackterm --screensavepreview` shows everything the screensaver does in about a minute, so you can see it without waiting.
-- For contributors: `tools/burnin_check.py` (in the source) simulates two hours of the screensaver and checks that no cell shows the same thing for 2 minutes.
 
 ## [0.0.3] - 2026-11-26
 

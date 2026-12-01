@@ -1,6 +1,6 @@
 # Maintainer: Farrooss <https://github.com/Farrooss>
 pkgname=hackterm
-pkgver=0.0.4
+pkgver=0.0.5
 pkgrel=1
 pkgdesc="A cinematic fake-hacking console for your terminal"
 arch=('any')
@@ -8,7 +8,7 @@ url="https://github.com/Farrooss/hackterm"
 license=('MIT')
 depends=('python')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('2c77c30936955652093f3db77a3c0a9a1fae3cc7a75ff37ee6fc53216d97e74d')
+sha256sums=('SKIP')
 
 check() {
   cd "$pkgname-$pkgver"

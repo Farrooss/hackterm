@@ -13,7 +13,7 @@ section: games
 priority: optional
 maintainer: Farrooss <https://github.com/Farrooss>
 description: |
-  A cinematic fake-hacking console for your terminal.
+  A fake hacking screen for your terminal, like the ones in movies.
   Mash the keyboard and look like you're breaching a mainframe.
   Pure theatre: it makes no network connections and runs no commands.
 homepage: https://github.com/Farrooss/hackterm

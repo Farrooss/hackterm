@@ -20,7 +20,7 @@ import termios
 import time
 import tty
 
-__version__ = "0.0.4"
+__version__ = "0.0.5"
 FPS = 30
 R = random.Random()
 
@@ -416,11 +416,11 @@ async def exfiltrate(session, path):
         for chunk in stream(path, size=0x10000):
             await t.send(compress(chunk))
 
-$ export PROXYCHAIN="tor://9050,socks5://185.220.101.7,ssh://kiev-relay"
+$ export PROXYCHAIN="tor://9050,socks5://192.0.2.7,ssh://kiev-relay"
 $ ./tunnel --chain $PROXYCHAIN --obfs4 --jitter 40ms
-| [+] hop 1 ........ 185.220.101.7     [OK]  41ms
-| [+] hop 2 ........ 91.219.236.18     [OK]  88ms
-| [+] hop 3 ........ 46.165.230.5      [OK] 120ms
+| [+] hop 1 ........ 192.0.2.7         [OK]  41ms
+| [+] hop 2 ........ 198.51.100.18     [OK]  88ms
+| [+] hop 3 ........ 203.0.113.5       [OK] 120ms
 | [*] circuit established :: entropy 7.998 bits/byte
 
 struct packet *forge(uint32_t src, uint32_t dst) {
@@ -1320,8 +1320,9 @@ class Banner(Overlay):
 
 class Trace(Overlay):
     dur = 7.5
-    HOPS = ["185.220.101.7  DE  tor-exit", "91.219.236.18  UA  relay", "46.165.230.5   NL  bulletproof",
-            "103.75.190.12  SG  vps", "200.98.143.77  BR  botnet", "5.188.62.140   RU  relay",
+    # documentation-only addresses (RFC 5737), never real hosts
+    HOPS = ["192.0.2.7      DE  tor-exit", "198.51.100.18  UA  relay", "203.0.113.5    NL  bulletproof",
+            "192.0.2.112    SG  vps", "198.51.100.77  BR  botnet", "203.0.113.140  RU  relay",
             "198.51.100.66  ?? dark-hop"]
 
     def draw(self, scr, th, t):
@@ -1498,7 +1499,7 @@ def layout(W, H, variant=0, ratios=(0.42, 0.40, 0.66)):
     return lay
 
 
-# screensaver: keep any one cell from showing the same thing for long (burn-in safe)
+# screensaver: keep any one cell from showing the same thing for long (reduces burn-in risk)
 DRIFT_EVERY = 20                 # seconds between one-cell canvas moves
 DRIFT_X = [0, 1, 2, 3, 4, 3, 2, 1]   # diagonal path: both axes change on every step,
 DRIFT_Y = [0, 1, 2, 1]               # so neither vertical nor horizontal lines stay put
@@ -1619,7 +1620,7 @@ class App:
         self.typer.advance(400)
         self.speed = 0.6       # panel animation speed multiplier (F7/F8)
         self.chars = 2         # max characters typed per keypress
-        self.saver = False     # --screensaver: burn-in safe, any key quits
+        self.saver = False     # --screensaver: reduces burn-in risk, any key quits
         self.tm = SAVER_TIMING
         self.drift_k = 0
         self.shuffle_k = 0
@@ -1979,6 +1980,12 @@ class App:
         old = termios.tcgetattr(fd)
         out = sys.stdout
         signal.signal(signal.SIGWINCH, lambda *_: setattr(self, "resized", True))
+
+        def stop(signum, _frame):   # kill, closed window: leave the terminal usable
+            raise SystemExit(128 + signum)
+
+        signal.signal(signal.SIGTERM, stop)
+        signal.signal(signal.SIGHUP, stop)
         try:
             tty.setraw(fd)
             out.write("\x1b[?1049h\x1b[?25l\x1b[?7l\x1b[2J")
@@ -2010,12 +2017,20 @@ class App:
                         data = os.read(fd, 4096).decode("utf-8", "ignore")
                         for k in parse_keys(data):
                             self.on_key(k, time.monotonic() - self.t0)
-        except (SystemExit, KeyboardInterrupt):
+        except KeyboardInterrupt:
             pass
         finally:
-            termios.tcsetattr(fd, termios.TCSADRAIN, old)
-            out.write("\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
-            out.flush()
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)   # don't get cut off while restoring
+            signal.signal(signal.SIGHUP, signal.SIG_IGN)
+            try:
+                termios.tcsetattr(fd, termios.TCSADRAIN, old)
+            except (termios.error, OSError):   # the terminal may already be gone
+                pass
+            try:
+                out.write("\x1b[0m\x1b[?7h\x1b[?25h\x1b[?1049l")
+                out.flush()
+            except OSError:
+                pass
 
 
 def main():
@@ -2028,7 +2043,7 @@ def main():
               "         --speed X   panel animation speed, 0.25-2 (default 0.6)\n"
               "         --chars N   max characters typed per keypress (default 2)\n"
               "         --map N     start on map N: 0 globe, 1 network, 2 radar, 3 traceroute\n"
-              "         --screensaver  run by itself, safe for OLED screens; any key quits\n"
+              "         --screensaver  run by itself, made to reduce burn-in risk; any key quits\n"
               "         --screensavepreview  the screensaver with everything sped up to fit in a minute")
         return
     if not sys.stdin.isatty():

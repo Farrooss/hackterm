@@ -1,12 +1,12 @@
 pkgbase = hackterm
 	pkgdesc = A fake hacking screen for your terminal, like the ones in movies
-	pkgver = 0.0.5
+	pkgver = 0.0.6
 	pkgrel = 1
 	url = https://github.com/Farrooss/hackterm
 	arch = any
 	license = MIT
 	depends = python
-	source = hackterm-0.0.5.tar.gz::https://github.com/Farrooss/hackterm/archive/refs/tags/v0.0.5.tar.gz
-	sha256sums = 1e78a6b293a34649f94b9fe3778d2e673a61251b6f59b1aeb37f1da3e7831cb9
+	source = hackterm-0.0.6.tar.gz::https://github.com/Farrooss/hackterm/archive/refs/tags/v0.0.6.tar.gz
+	sha256sums = d7416972e88a2820a8f15a4407b73eb65f20d52fae52561d97a4684513f7ea38
 
 pkgname = hackterm

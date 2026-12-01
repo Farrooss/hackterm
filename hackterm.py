@@ -9,6 +9,7 @@ F9 cycle map panel (globe, network, radar, traceroute)
 F10 melt a corner of the screen
 Esc Esc / Ctrl-C -> quit      (--screensaver: any key quits)
 """
+import argparse
 import math
 import os
 import random
@@ -2033,39 +2034,61 @@ class App:
                 pass
 
 
-def main():
-    if "--version" in sys.argv:
-        print(f"hackterm {__version__}")
-        return
-    if "-h" in sys.argv or "--help" in sys.argv:
-        print(__doc__)
-        print("Options: --version   print the version and exit\n         --no-boot   skip the boot sequence\n         --theme N   start on theme N (0-4)\n"
-              "         --speed X   panel animation speed, 0.25-2 (default 0.6)\n"
-              "         --chars N   max characters typed per keypress (default 2)\n"
-              "         --map N     start on map N: 0 globe, 1 network, 2 radar, 3 traceroute\n"
-              "         --screensaver  run by itself, made to reduce burn-in risk; any key quits\n"
-              "         --screensavepreview  the screensaver with everything sped up to fit in a minute")
-        return
+def _bounded(conv, lo, hi):
+    """argparse type: convert with conv and reject values outside lo..hi."""
+    def check(text):
+        try:
+            v = conv(text)
+        except ValueError:
+            raise argparse.ArgumentTypeError(f"invalid number: {text!r}")
+        if not lo <= v <= hi:
+            raise argparse.ArgumentTypeError(f"must be from {lo:g} to {hi:g}, got {text}")
+        return v
+    return check
+
+
+def parse_args(argv=None):
+    p = argparse.ArgumentParser(prog="hackterm", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--version", action="version", version=f"hackterm {__version__}",
+                   help="print the version and exit")
+    p.add_argument("--no-boot", action="store_true", help="skip the boot sequence")
+    p.add_argument("--theme", type=_bounded(int, 0, len(THEMES)), metavar="N",
+                   help="start on theme N: 0 phosphor, 1 amber, 2 cyber, 3 red team, 4 Omarchy (if you use it)")
+    p.add_argument("--map", type=_bounded(int, 0, 3), metavar="N",
+                   help="start on map N: 0 globe, 1 network, 2 radar, 3 traceroute")
+    p.add_argument("--speed", type=_bounded(float, 0.25, 2.0), metavar="X",
+                   help="panel animation speed, 0.25-2 (default 0.6)")
+    p.add_argument("--chars", type=_bounded(int, 1, 20), metavar="N",
+                   help="most characters typed per keypress, 1-20 (default 2)")
+    saver = p.add_mutually_exclusive_group()
+    saver.add_argument("--screensaver", action="store_true",
+                       help="run by itself, made to reduce burn-in risk; any key quits")
+    saver.add_argument("--screensavepreview", action="store_true",
+                       help="the screensaver with everything sped up to fit in a minute")
+    args = p.parse_args(argv)
+    if args.theme == len(THEMES) and omarchy_theme() is None:
+        p.error(f"argument --theme: theme {len(THEMES)} is the Omarchy theme, and no Omarchy theme was found")
+    return args
+
+
+def main(argv=None):
+    args = parse_args(argv)
     if not sys.stdin.isatty():
         print("hackterm needs an interactive terminal", file=sys.stderr)
         sys.exit(1)
-    app = App(boot="--no-boot" not in sys.argv)
-    if "--screensaver" in sys.argv or "--screensavepreview" in sys.argv:
-        app.start_saver(preview="--screensavepreview" in sys.argv)
-    if "--theme" in sys.argv:
-        try:
-            app.ti = int(sys.argv[sys.argv.index("--theme") + 1]) % len(app.themes)
-        except (IndexError, ValueError):
-            pass
-    for flag, attr, conv, lo, hi in (("--speed", "speed", float, 0.1, 4.0), ("--chars", "chars", int, 1, 20),
-                                     ("--map", "mi", int, 0, len(app.maps) - 1)):
-        if flag in sys.argv:
-            try:
-                setattr(app, attr, max(lo, min(hi, conv(sys.argv[sys.argv.index(flag) + 1]))))
-            except (IndexError, ValueError):
-                pass
+    app = App(boot=not args.no_boot)
+    if args.screensaver or args.screensavepreview:
+        app.start_saver(preview=args.screensavepreview)
+    if args.theme is not None:
+        app.ti = args.theme
+    if args.map is not None:
+        app.mi = args.map
+    if args.speed is not None:
+        app.speed = args.speed
+    if args.chars is not None:
+        app.chars = args.chars
     app.run()
-
 
 if __name__ == "__main__":
     main()

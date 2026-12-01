@@ -5,21 +5,26 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "hackterm"
 dynamic = ["version"]
-description = "A cinematic fake-hacking console for your terminal"
+description = "A fake hacking screen for your terminal, like the ones in movies."
 readme = "README.md"
 license = { text = "MIT" }
 requires-python = ">=3.8"
 keywords = ["terminal", "tui", "hacker", "prank", "screensaver"]
 classifiers = [
+    "Environment :: Console",
     "Environment :: Console :: Curses",
     "License :: OSI Approved :: MIT License",
     "Operating System :: POSIX",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Topic :: Games/Entertainment",
 ]
 
 [project.urls]
 Homepage = "https://github.com/Farrooss/hackterm"
+Source = "https://github.com/Farrooss/hackterm"
+Issues = "https://github.com/Farrooss/hackterm/issues"
+Changelog = "https://github.com/Farrooss/hackterm/blob/main/CHANGELOG.md"
 
 [project.scripts]
 hackterm = "hackterm:main"

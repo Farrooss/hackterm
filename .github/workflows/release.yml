@@ -6,14 +6,18 @@ on:
     tags: ["v*"]
   workflow_dispatch:   # dry run: builds everything and uploads it as workflow artifacts, no release
 
+# Read-only by default; only the release job, which publishes, can write.
 permissions:
-  contents: write
+  contents: read
 
 env:
   NFPM_VERSION: "2.49.0"
   PYINSTALLER_VERSION: "6.22.3"
 
 jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
   packages:
     runs-on: ubuntu-latest
     outputs:
@@ -92,8 +96,10 @@ jobs:
 
   release:
     if: github.ref_type == 'tag'
-    needs: [packages, binary]
+    needs: [tests, packages, binary]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8

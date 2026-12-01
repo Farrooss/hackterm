@@ -5,6 +5,7 @@
 **A cinematic fake-hacking console for your terminal.**
 Mash the keyboard and look like you're breaching a mainframe, the way they do in the movies.
 
+[![CI](https://img.shields.io/github/actions/workflow/status/Farrooss/hackterm/ci.yml?branch=main&label=tests&style=flat-square&color=00ff6e)](https://github.com/Farrooss/hackterm/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-00ff6e?style=flat-square)](LICENSE)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-00ff6e?style=flat-square)](https://www.python.org/)
 [![Zero dependencies](https://img.shields.io/badge/dependencies-zero-00ff6e?style=flat-square)](#install)
@@ -210,6 +211,17 @@ Include your OS, terminal and `hackterm --version`. A screenshot helps if someth
 Ideas, bug reports and pull requests are welcome. hackterm is a single file (`hackterm.py`) with no dependencies, and it should stay that way.
 
 **AI is welcome here.** Made something with Claude, Copilot, Cursor or your own agent? Send it in. Pull requests and issues written with AI help are just as welcome as hand-typed ones. hackterm is a fake hacker console, so it seems only fair to let the machines hack on it too. Just give your change a quick run before you open the pull request.
+
+The tests use only the standard library. GitHub runs them on Python 3.8 and 3.14 for every push
+and pull request, and before every release:
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+One test renders frames with a fixed seed and compares them with `tests/golden.json`. If your
+change is meant to change what's on screen, that test fails; run `python tests/test_hackterm.py --update`
+and commit the new `tests/golden.json` with your change.
 
 ## License
 

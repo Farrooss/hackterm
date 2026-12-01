@@ -1,0 +1,235 @@
+"""hackterm tests. Standard library only, so they run on every supported Python.
+
+  python -m unittest discover -s tests -v       run them
+  python tests/test_hackterm.py --update        rewrite tests/golden.json after a change
+                                                that is meant to change what's on screen
+
+The golden test renders frames with a fixed seed and a fake clock and compares a hash of
+every cell (glyph and colours) with tests/golden.json. A failure there means the picture
+changed: if that was the point of your change, run --update and commit the new file.
+"""
+import hashlib
+import importlib.util
+import json
+import os
+import pty
+import select
+import signal
+import subprocess
+import sys
+import tempfile
+import termios
+import threading
+import time
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+SCRIPT = os.path.join(ROOT, "hackterm.py")
+GOLDEN = os.path.join(HERE, "golden.json")
+
+# No Omarchy theme from the machine running the tests: the theme list must be the same everywhere.
+os.environ["HOME"] = tempfile.mkdtemp(prefix="hackterm-test-home-")
+
+spec = importlib.util.spec_from_file_location("hackterm", SCRIPT)
+hk = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(hk)
+
+CLOCK = {"t": 0.0}
+_strftime = time.strftime
+hk.time.strftime = lambda fmt, *a: _strftime(fmt, time.gmtime(1_800_000_000 + CLOCK["t"]))
+
+# (name, size, seconds to run, keys pressed on the way, app setup). One key every 0.3 s,
+# so all of KEYS lands within the 12-second scenes.
+KEYS = ["TYPE"] * 20 + ["TAB", "F1", "F3", "F9", "F10", "BTAB", "F2", "F4", "F5", "F6", "F7", "F8"]
+SCENES = {
+    "boot-160x45": ((160, 45), 3.0, [], {}),
+    "main-160x45": ((160, 45), 12.0, KEYS, {"boot": False}),
+    "main-80x24": ((80, 24), 12.0, KEYS, {"boot": False}),
+    "amber-radar": ((120, 40), 8.0, ["TYPE"] * 10, {"boot": False, "ti": 1, "mi": 2}),
+    "too-small-40x10": ((40, 10), 2.0, [], {"boot": False}),
+    "saver-160x45": ((160, 45), 60.0, [], {"saver": True}),
+    "saverpreview-120x40": ((120, 40), 70.0, [], {"saver": "preview"}),
+}
+
+
+def run_scene(size, seconds, keys, setup, seed=1, every=0.1):
+    """Run a scene headlessly and return the sha256 of every frame drawn, in one digest."""
+    hk.R.seed(seed)
+    CLOCK["t"] = 0.0
+    app = hk.App(boot=setup.get("boot", True))
+    if setup.get("saver"):
+        app.start_saver(preview=setup["saver"] == "preview")
+    app.ti = setup.get("ti", app.ti)
+    app.mi = setup.get("mi", app.mi)
+    app.resize(*size)
+    h = hashlib.sha256()
+    t, step, k = 0.0, 0, 0
+    while t < seconds:
+        CLOCK["t"] = t
+        if keys and step % 3 == 0 and k < len(keys):
+            app.on_key(keys[k], t)
+            k += 1
+        app.update(every, t)
+        app.draw(t)
+        if step % 5 == 0:
+            ch, fg, bg = app.scr.compose()
+            h.update("".join(ch).encode())
+            h.update(repr((fg, bg)).encode())
+        t = round(t + every, 6)
+        step += 1
+    return h.hexdigest()
+
+
+def all_hashes():
+    return {name: run_scene(*args) for name, args in SCENES.items()}
+
+
+class Frames(unittest.TestCase):
+    def test_golden(self):
+        with open(GOLDEN) as f:
+            want = json.load(f)
+        got = all_hashes()
+        self.assertEqual(sorted(got), sorted(want), "scene list changed: run tests/test_hackterm.py --update")
+        bad = [n for n in got if got[n] != want[n]]
+        self.assertFalse(bad, f"frames changed for {bad}. If that's intended, run "
+                              "`python tests/test_hackterm.py --update` and commit tests/golden.json")
+
+    def test_same_seed_same_frames(self):
+        args = SCENES["main-80x24"]
+        self.assertEqual(run_scene(*args, seed=7), run_scene(*args, seed=7))
+
+    def test_every_theme_and_map_draws(self):
+        app = hk.App(boot=False)
+        for ti in range(len(app.themes)):
+            for mi in range(len(app.maps)):
+                for saver in (False, True):
+                    with self.subTest(theme=ti, map=mi, saver=saver):
+                        keys = [] if saver else ["TYPE", "F1", "F10"]   # any key quits the saver
+                        run_scene((100, 30), 3.0, keys, {"boot": False, "ti": ti, "mi": mi, "saver": saver})
+
+    def test_any_key_quits_the_saver(self):
+        app = hk.App(boot=False)
+        app.start_saver()
+        app.resize(100, 30)
+        with self.assertRaises(SystemExit):
+            app.on_key("TYPE", 1.0)
+
+    def test_odd_sizes_draw(self):
+        for size in [(1, 1), (59, 19), (60, 20), (61, 21), (300, 90)]:
+            with self.subTest(size=size):
+                run_scene(size, 2.0, ["TYPE", "F9"], {"boot": False})
+
+
+class Keys(unittest.TestCase):
+    def test_parse_keys(self):
+        self.assertEqual(hk.parse_keys("ab\t\x1b[Z\x1bOP\x1b[21~\x03"),
+                         ["TYPE", "TYPE", "TAB", "BTAB", "F1", "F10", "QUIT"])
+        self.assertEqual(hk.parse_keys("\x1b"), ["ESC"])
+
+
+class Cli(unittest.TestCase):
+    def run_cli(self, *args):
+        return subprocess.run([sys.executable, SCRIPT, *args], capture_output=True, text=True, timeout=30)
+
+    def test_version(self):
+        r = self.run_cli("--version")
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(r.stdout.strip(), f"hackterm {hk.__version__}")
+
+    def test_help(self):
+        r = self.run_cli("--help")
+        self.assertEqual(r.returncode, 0)
+        for flag in ("--no-boot", "--theme", "--map", "--speed", "--chars", "--screensaver"):
+            self.assertIn(flag, r.stdout)
+
+    def test_needs_a_terminal(self):
+        r = subprocess.run([sys.executable, SCRIPT], stdin=subprocess.DEVNULL, capture_output=True,
+                           text=True, timeout=30)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("interactive terminal", r.stderr)
+
+
+class Terminal(unittest.TestCase):
+    """Run hackterm on a real pseudo-terminal and check it gives the terminal back."""
+
+    def start(self, *args):
+        master, slave = pty.openpty()
+        os.set_blocking(master, True)
+        self.before = termios.tcgetattr(slave)
+        proc = subprocess.Popen([sys.executable, SCRIPT, "--no-boot", *args], stdin=slave, stdout=slave,
+                                stderr=slave, close_fds=True)
+        out = bytearray()
+
+        def drain():   # keep reading, or hackterm blocks once the pty buffer is full
+            while True:
+                try:
+                    r, _, _ = select.select([master], [], [], 0.2)
+                    if r:
+                        data = os.read(master, 65536)
+                        if not data:
+                            return
+                        out.extend(data)
+                    elif proc.poll() is not None:
+                        return
+                except OSError:
+                    return
+
+        th = threading.Thread(target=drain, daemon=True)
+        th.start()
+        deadline = time.monotonic() + 15
+        while b"\x1b[?1049h" not in out and time.monotonic() < deadline:
+            time.sleep(0.05)
+        time.sleep(0.5)
+        self.assertIsNone(proc.poll(), "hackterm quit by itself")
+        return master, slave, proc, out, th
+
+    def finish(self, master, slave, proc, out, th):
+        code = proc.wait(timeout=10)
+        th.join(timeout=5)
+        after = termios.tcgetattr(slave)
+        os.close(master)
+        os.close(slave)
+        return code, bytes(out), after
+
+    def check_restored(self, out, after):
+        self.assertEqual(after, self.before, "terminal settings were not restored")
+        self.assertTrue(out.rstrip(b"\r\n").endswith(b"\x1b[?1049l"), "alternate screen was not left")
+        self.assertIn(b"\x1b[?25h", out[-64:], "cursor was not shown again")
+
+    def test_signals_restore_the_terminal(self):
+        for sig in (signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(signal=sig.name):
+                m, s, proc, out, th = self.start()
+                proc.send_signal(sig)
+                code, out, after = self.finish(m, s, proc, out, th)
+                self.assertEqual(code, 128 + sig)
+                self.check_restored(out, after)
+
+    def test_esc_esc_quits(self):
+        m, s, proc, out, th = self.start()
+        os.write(m, b"hello")
+        time.sleep(0.3)
+        os.write(m, b"\x1b")
+        time.sleep(0.15)
+        os.write(m, b"\x1b")
+        code, out, after = self.finish(m, s, proc, out, th)
+        self.assertEqual(code, 0)
+        self.check_restored(out, after)
+
+    def test_screensaver_quits_on_any_key(self):
+        m, s, proc, out, th = self.start("--screensaver")
+        os.write(m, b"x")
+        code, out, after = self.finish(m, s, proc, out, th)
+        self.assertEqual(code, 0)
+        self.check_restored(out, after)
+
+
+if __name__ == "__main__":
+    if "--update" in sys.argv:
+        with open(GOLDEN, "w") as f:
+            json.dump(all_hashes(), f, indent=2, sort_keys=True)
+            f.write("\n")
+        print(f"wrote {GOLDEN}")
+    else:
+        unittest.main()

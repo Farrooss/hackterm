@@ -1,0 +1,183 @@
+.\" Man page for hackterm. View it with: man -l hackterm.1
+.\" The .TH line is updated by "packaging/release.sh bump".
+.TH HACKTERM 1 2026-12-01 "hackterm 0.0.5" "User Commands"
+.SH NAME
+hackterm \- a fake hacking screen for your terminal, like the ones in movies
+.SH SYNOPSIS
+.B hackterm
+.RB [ \-\-no\-boot ]
+.RB [ \-\-theme
+.IR N ]
+.RB [ \-\-map
+.IR N ]
+.RB [ \-\-speed
+.IR X ]
+.RB [ \-\-chars
+.IR N ]
+.RB [ \-\-screensaver " | " \-\-screensavepreview ]
+.br
+.B hackterm
+.B \-\-version
+.br
+.B hackterm
+.B \-\-help
+.SH DESCRIPTION
+.B hackterm
+fills your terminal with the kind of hacking screen you see in films:
+scrolling exploit code, a password cracker, a memory dump, a world map and
+alerts that flash up now and then.
+Mash the keyboard and fluent code pours out, however badly you type.
+.PP
+It is pure theatre.
+It makes no network connections, runs no commands and changes no files.
+The code is a canned script, the addresses are reserved for documentation
+and the passwords are jokes.
+Please don't use it to scare someone who might believe it.
+.PP
+It needs a terminal with true color and at least 60\(mu20 characters,
+and it looks best fullscreen.
+.SH OPTIONS
+.TP
+.B \-\-no\-boot
+Skip the boot sequence and go straight to the console.
+.TP
+.BI \-\-theme " N"
+Start on theme
+.IR N :
+0 phosphor (green), 1 amber, 2 cyber, 3 red team.
+Theme 4 follows your current Omarchy theme, and is only there if you use Omarchy.
+.TP
+.BI \-\-map " N"
+Start on map
+.IR N :
+0 globe, 1 network, 2 radar, 3 traceroute.
+.TP
+.BI \-\-speed " X"
+Panel animation speed, from 0.25 to 2.
+The default is 0.6.
+.TP
+.BI \-\-chars " N"
+The most characters typed per keypress, from 1 to 20.
+The default is 2.
+.TP
+.B \-\-screensaver
+Run by itself until a key is pressed.
+See
+.B SCREENSAVER
+below.
+.TP
+.B \-\-screensavepreview
+The screensaver sped up, so you see everything it does in about a minute.
+Cannot be used together with
+.BR \-\-screensaver .
+.TP
+.B \-\-version
+Print the version and exit.
+.TP
+.BR \-h ", " \-\-help
+Print a short help message and exit.
+.SH KEYS
+.TP
+any key
+Type code.
+Typing fast speeds up the cracker and the memory dump.
+.TP
+.BR Tab " / " Shift\-Tab
+ACCESS GRANTED / INTRUSION ALERT.
+.TP
+.B F1
+Trace detected, then reroute through proxies.
+.TP
+.B F2
+Matrix rain.
+.TP
+.B F3
+Fake download.
+.TP
+.B F4
+Next theme.
+.TP
+.B F5
+Turn random events on or off.
+.TP
+.B F6
+Show or hide the key hints.
+.TP
+.BR F7 " / " F8
+Slower / faster panels.
+.TP
+.B F9
+Next map: globe, network, radar, traceroute.
+.TP
+.B F10
+Melt a corner of the screen.
+.TP
+.BR "Esc Esc" " or " Ctrl\-C
+Quit.
+.SH SCREENSAVER
+With
+.BR \-\-screensaver ,
+hackterm runs on its own and quits when you press any key.
+To lower the risk of burn\-in on OLED screens, nothing stays in one place for long.
+The picture shifts every 20 seconds,
+the layout rearranges every 4 minutes,
+and the screen goes black for a moment every 15 minutes.
+.PP
+.B \-\-screensavepreview
+does the same with everything sped up, so you can see it all in about a minute.
+.SH FILES
+.TP
+.I ~/.local/state/omarchy/current/theme/colors.toml
+Read, if it exists, to build the Omarchy theme (theme 4).
+.SH EXIT STATUS
+.TP
+.B 0
+Normal exit.
+.TP
+.B 1
+Not run in an interactive terminal.
+.TP
+.B 2
+A bad or unknown option.
+.SH EXAMPLES
+For a prank, skip the boot sequence, press
+.B F6
+to hide the hints, and start typing:
+.PP
+.RS
+.EX
+hackterm \-\-no\-boot
+.EE
+.RE
+.PP
+Start on a slow amber radar:
+.PP
+.RS
+.EX
+hackterm \-\-no\-boot \-\-theme 1 \-\-map 2 \-\-speed 0.4
+.EE
+.RE
+.PP
+If it is too busy, type one character at a time:
+.PP
+.RS
+.EX
+hackterm \-\-chars 1
+.EE
+.RE
+.PP
+Run it as a screensaver:
+.PP
+.RS
+.EX
+hackterm \-\-screensaver
+.EE
+.RE
+.SH SEE ALSO
+.UR https://github.com/Farrooss/hackterm
+The hackterm home page
+.UE
+.SH BUGS
+Report bugs at
+.UR https://github.com/Farrooss/hackterm/issues
+.UE .

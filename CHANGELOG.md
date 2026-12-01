@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- A man page: `man hackterm` works after installing the `.deb`, `.rpm`, `.apk` or Arch package, or with Homebrew.
+
 ### Changed
 
 - Options are now checked, not silently ignored. A misspelled or unknown option (`--sped`), a missing or non-numeric value (`--speed abc`), or a value out of range (`--speed 3`, `--map 4`) prints the usage and an error and exits with status 2, instead of starting with the defaults.

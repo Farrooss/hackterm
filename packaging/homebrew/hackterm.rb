@@ -3,7 +3,7 @@
 class Hackterm < Formula
   include Language::Python::Shebang
 
-  desc "Cinematic fake-hacking console for your terminal"
+  desc "Fake hacking screen for your terminal, like the ones in movies"
   homepage "https://github.com/Farrooss/hackterm"
   url "https://github.com/Farrooss/hackterm/archive/refs/tags/v0.0.5.tar.gz"
   sha256 "1e78a6b293a34649f94b9fe3778d2e673a61251b6f59b1aeb37f1da3e7831cb9"
@@ -14,6 +14,7 @@ class Hackterm < Formula
   def install
     rewrite_shebang detected_python_shebang, "hackterm.py"
     bin.install "hackterm.py" => "hackterm"
+    man1.install "hackterm.1"
   end
 
   test do

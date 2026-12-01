@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""hackterm — a cinematic fake-hacking console. Pure theatre: touches nothing.
+"""hackterm — a fake hacking screen for your terminal, like the ones in movies. Pure theatre: touches nothing.
 
 Type anything  -> fluent exploit code pours out
 Tab            -> ACCESS GRANTED          Shift-Tab -> INTRUSION ALERT

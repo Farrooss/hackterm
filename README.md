@@ -142,12 +142,11 @@ Tip: to pull off the prank, start it with `--no-boot`, press `F6` to hide the hi
 | `--theme N` | start on theme N (0 phosphor, 1 amber, 2 cyber, 3 red team, 4 Omarchy if you use it) |
 | `--map N` | start on map N (0 globe, 1 network, 2 radar, 3 traceroute) |
 | `--speed X` | panel speed from 0.25 to 2 (default 0.6) |
-| `--chars N` | the most characters one keypress types, from 1 to 20 (default 2) |
+| `--chars N` | the most characters one keypress types (default 2) |
 | `--screensaver` | run as a screensaver made to reduce burn-in risk; any key quits |
 | `--screensavepreview` | the screensaver sped up, so you see everything it does in about a minute |
 
 For example, `hackterm --no-boot --theme 1 --map 2 --speed 0.4` starts on an amber radar, running slowly.
-An unknown option or a value out of range is an error, and hackterm tells you which one.
 
 ## Screensaver
 

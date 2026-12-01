@@ -6,7 +6,7 @@ class Hackterm < Formula
   desc "Cinematic fake-hacking console for your terminal"
   homepage "https://github.com/Farrooss/hackterm"
   url "https://github.com/Farrooss/hackterm/archive/refs/tags/v0.0.5.tar.gz"
-  sha256 "0000000000000000000000000000000000000000000000000000000000000000"
+  sha256 "1e78a6b293a34649f94b9fe3778d2e673a61251b6f59b1aeb37f1da3e7831cb9"
   license "MIT"
 
   depends_on "python@3.14"

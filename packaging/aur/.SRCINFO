@@ -1,5 +1,5 @@
 pkgbase = hackterm
-	pkgdesc = A cinematic fake-hacking console for your terminal
+	pkgdesc = A fake hacking screen for your terminal, like the ones in movies
 	pkgver = 0.0.5
 	pkgrel = 1
 	url = https://github.com/Farrooss/hackterm

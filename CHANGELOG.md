@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- Options are now checked, not silently ignored. A misspelled or unknown option (`--sped`), a missing or non-numeric value (`--speed abc`), or a value out of range (`--speed 3`, `--map 4`) prints the usage and an error and exits with status 2, instead of starting with the defaults.
+- `--speed` accepts 0.25 to 2, as the help and README always said, and the same range as `F7`/`F8`. It used to quietly clamp anything from 0.1 to 4.
+- `--theme 4` (the Omarchy theme) is an error when no Omarchy theme is found; it used to fall back to theme 0. Other out-of-range themes are errors too instead of wrapping around.
+- `--screensaver` and `--screensavepreview` can't be used together.
+- `--help` is generated from the options themselves, so it can't drift from what the code accepts, and now shows every range.
+
 ## [0.0.5] - 2026-12-01
 
 ### Fixed

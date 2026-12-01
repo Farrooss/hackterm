@@ -32,6 +32,10 @@ contents:
     dst: /usr/bin/hackterm
     file_info:
       mode: 0755
+  - src: ./hackterm.1
+    dst: /usr/share/man/man1/hackterm.1
+    file_info:
+      mode: 0644
   - src: ./LICENSE
     dst: /usr/share/licenses/hackterm/LICENSE
     file_info:

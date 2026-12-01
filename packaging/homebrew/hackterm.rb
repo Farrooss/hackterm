@@ -14,6 +14,7 @@ class Hackterm < Formula
   def install
     rewrite_shebang detected_python_shebang, "hackterm.py"
     bin.install "hackterm.py" => "hackterm"
+    man1.install "hackterm.1"
   end
 
   test do

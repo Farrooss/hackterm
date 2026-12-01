@@ -13,6 +13,7 @@ import importlib.util
 import json
 import os
 import pty
+import re
 import select
 import signal
 import subprocess
@@ -182,6 +183,17 @@ class Cli(unittest.TestCase):
             self.assertEqual(hk.parse_args(["--theme", "4"]).theme, 4)
         finally:
             hk.omarchy_theme = orig
+
+    def test_man_page_matches_the_options(self):
+        with open(os.path.join(ROOT, "hackterm.1"), encoding="utf-8") as f:
+            man = f.read().replace("\\-", "-")
+        options = set(re.findall(r"(?<![\w-])--[a-z][a-z-]*", self.run_cli("--help").stdout))
+        self.assertIn("--screensavepreview", options)
+        for opt in sorted(options):
+            with self.subTest(option=opt):
+                self.assertRegex(man, r"(?<![\w-])" + re.escape(opt) + r"(?![\w-])")
+        th = re.search(r"^\.TH .*$", man, re.M).group()
+        self.assertIn(f'"hackterm {hk.__version__}"', th, "run packaging/release.sh bump")
 
     def test_needs_a_terminal(self):
         r = subprocess.run([sys.executable, SCRIPT], stdin=subprocess.DEVNULL, capture_output=True,

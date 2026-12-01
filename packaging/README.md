@@ -16,7 +16,7 @@ To try the build without releasing, run the workflow by hand from the Actions ta
 ## Steps for a release
 
 ```sh
-packaging/release.sh bump 0.0.3     # sets the version in hackterm.py, PKGBUILD and the formula
+packaging/release.sh bump 0.0.3     # sets the version in hackterm.py, hackterm.1, PKGBUILD and the formula
 $EDITOR CHANGELOG.md                # add a "## [0.0.3] - YYYY-MM-DD" section
 git commit -am "Release 0.0.3"
 git tag v0.0.3

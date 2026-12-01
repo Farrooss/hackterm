@@ -6,7 +6,8 @@ on:
     tags: ["v*"]
   workflow_dispatch:   # dry run: builds everything and uploads it as workflow artifacts, no release
 
-# Read-only by default; only the release job, which publishes, can write.
+# Read-only by default; only the release job (GitHub release) and the pypi job
+# (OIDC token for PyPI trusted publishing) get more.
 permissions:
   contents: read
 
@@ -118,3 +119,26 @@ jobs:
         run: |
           cd dist && sha256sum * > SHA256SUMS && cd ..
           gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" --notes-file notes.md
+
+  pypi:
+    # Runs only after the GitHub release succeeded, so a failed release never reaches PyPI.
+    # Uses PyPI trusted publishing (no token): see packaging/README.md for the one-time setup.
+    if: github.ref_type == 'tag'
+    needs: [release]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/hackterm
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: packages
+          path: packages
+      - name: Keep only the wheel and sdist
+        run: |
+          mkdir dist
+          mv packages/*.whl packages/*.tar.gz dist/
+          ls -l dist
+      - uses: pypa/gh-action-pypi-publish@v1.14.3

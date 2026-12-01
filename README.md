@@ -5,12 +5,12 @@
 **A fake hacking screen for your terminal, like the ones in movies.**
 
 [![CI](https://img.shields.io/github/actions/workflow/status/Farrooss/hackterm/ci.yml?branch=main&label=tests&style=flat-square&color=00ff6e)](https://github.com/Farrooss/hackterm/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-00ff6e?style=flat-square)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-00ff6e?style=flat-square)](https://github.com/Farrooss/hackterm/blob/main/LICENSE)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8%2B-00ff6e?style=flat-square)](https://www.python.org/)
-[![Zero dependencies](https://img.shields.io/badge/dependencies-zero-00ff6e?style=flat-square)](#install)
-[![Platform: Linux](https://img.shields.io/badge/platform-linux-00ff6e?style=flat-square)](#requirements)
+[![Zero dependencies](https://img.shields.io/badge/dependencies-zero-00ff6e?style=flat-square)](https://github.com/Farrooss/hackterm#install)
+[![Platform: Linux](https://img.shields.io/badge/platform-linux-00ff6e?style=flat-square)](https://github.com/Farrooss/hackterm#requirements)
 
-![hackterm running: code scrolls, a memory dump leaks passwords, a globe spins, ACCESS GRANTED](assets/demo.gif)
+![hackterm running: code scrolls, a memory dump leaks passwords, a globe spins, ACCESS GRANTED](https://raw.githubusercontent.com/Farrooss/hackterm/main/assets/demo.gif)
 
 </div>
 
@@ -33,7 +33,7 @@ screensaver.
 - **Small touches:** a boot sequence that ends with a padlock opening, screen-tear glitches, and once in a while a corner of the screen melts.
 - **Five themes:** green, amber, cyber, red team, and your [Omarchy](https://omarchy.org) theme if you use it.
 
-![The four map panels: globe, network, radar and traceroute](assets/maps.png)
+![The four map panels: globe, network, radar and traceroute](https://raw.githubusercontent.com/Farrooss/hackterm/main/assets/maps.png)
 
 ## Install
 
@@ -49,7 +49,7 @@ Download the package for your distro from the [latest release](https://github.co
 Other ways to install:
 
 - **Homebrew** (Linux and macOS): `brew install farrooss/tap/hackterm`
-- **uv or pipx:** `uv tool install git+https://github.com/Farrooss/hackterm` (or the same with `pipx install`)
+- **uv or pipx** (from [PyPI](https://pypi.org/project/hackterm/)): `uv tool install hackterm` or `pipx install hackterm`
 - **No Python?** The release also has a standalone binary, `hackterm-linux-x86_64` (or `-aarch64` for ARM). Make it executable with `chmod +x` and run it.
 - **Just the script:** it's one file, so this is enough with Python 3.8+:
 
@@ -152,4 +152,4 @@ If your change is supposed to change what's on screen, the golden-frame test wil
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/Farrooss/hackterm/blob/main/LICENSE)

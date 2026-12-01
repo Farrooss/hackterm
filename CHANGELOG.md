@@ -1,18 +1,21 @@
 # Changelog
 
-## [Unreleased]
+## [0.0.6] - 2026-12-01
 
-### Added
-
-- A man page: `man hackterm` works after installing the `.deb`, `.rpm`, `.apk` or Arch package, or with Homebrew.
+hackterm now tells you when you get an option wrong, and it has a man page.
 
 ### Changed
 
-- Options are now checked, not silently ignored. A misspelled or unknown option (`--sped`), a missing or non-numeric value (`--speed abc`), or a value out of range (`--speed 3`, `--map 4`) prints the usage and an error and exits with status 2, instead of starting with the defaults.
+- Options are now checked, not silently ignored. A misspelled or unknown option (`--sped`), a missing or non-numeric value (`--speed abc`), or a value out of range (`--speed 3`, `--map 4`) prints the usage and an error and exits with status 2, instead of starting with the defaults. If a script or keybinding of yours passes a bad option, it will now fail instead of starting hackterm.
 - `--speed` accepts 0.25 to 2, as the help and README always said, and the same range as `F7`/`F8`. It used to quietly clamp anything from 0.1 to 4.
 - `--theme 4` (the Omarchy theme) is an error when no Omarchy theme is found; it used to fall back to theme 0. Other out-of-range themes are errors too instead of wrapping around.
 - `--screensaver` and `--screensavepreview` can't be used together.
 - `--help` is generated from the options themselves, so it can't drift from what the code accepts, and now shows every range.
+- The README is shorter and easier to follow.
+
+### Added
+
+- A man page: `man hackterm` works after installing the `.deb`, `.rpm`, `.apk` or Arch package, or with Homebrew.
 
 ## [0.0.5] - 2026-12-01
 

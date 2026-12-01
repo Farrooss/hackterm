@@ -9,6 +9,8 @@ Pushing a tag like `v0.0.3` runs `.github/workflows/release.yml`, which:
 3. builds the Python wheel and sdist
 4. builds standalone PyInstaller binaries for x86_64 and aarch64 on Ubuntu 22.04, so they run on older glibc too
 5. creates the GitHub release with all of the above, a `SHA256SUMS` file, and notes taken from that version's section of `CHANGELOG.md`
+6. once the GitHub release succeeded, uploads the same wheel and sdist to [PyPI](https://pypi.org/project/hackterm/)
+   with trusted publishing (no API token; see below)
 
 To try the build without releasing, run the workflow by hand from the Actions tab
 (`gh workflow run release.yml`). It uploads the files as workflow artifacts instead.
@@ -25,7 +27,28 @@ packaging/release.sh sums           # once the tag is on GitHub: fills in checks
 git commit -am "Packaging checksums for 0.0.3" && git push
 ```
 
-Then update the AUR and the Homebrew tap as below.
+Then check that the new version is on https://pypi.org/project/hackterm/, and update the AUR and the
+Homebrew tap as below.
+
+## PyPI
+
+Publishing uses [trusted publishing](https://docs.pypi.org/trusted-publishers/): the `pypi` job in
+`release.yml` gets a short-lived OIDC token from GitHub, so no API token is stored anywhere.
+A PyPI version can never be re-uploaded, so a broken release needs a new version number.
+
+One-time setup:
+
+1. On PyPI, go to https://pypi.org/manage/account/publishing/ and add a pending publisher (the first
+   upload creates the project; a pending publisher does not reserve the name, so do it shortly before the release):
+   - PyPI project name: `hackterm`
+   - Owner: `Farrooss`
+   - Repository name: `hackterm`
+   - Workflow name: `release.yml`
+   - Environment name: `pypi`
+2. On GitHub, under Settings > Environments, create an environment named `pypi`. Optionally limit it
+   to tags matching `v*` under "Deployment branches and tags", or add yourself as a required reviewer
+   to approve each upload. (The workflow would create the environment on its first run, but creating
+   it first lets you set those protections.)
 
 ## AUR
 

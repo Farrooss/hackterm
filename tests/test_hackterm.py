@@ -143,6 +143,46 @@ class Cli(unittest.TestCase):
         for flag in ("--no-boot", "--theme", "--map", "--speed", "--chars", "--screensaver"):
             self.assertIn(flag, r.stdout)
 
+    def test_help_matches_the_limits(self):
+        out = " ".join(self.run_cli("--help").stdout.split())
+        for text in ("--speed X", "0.25-2", "--chars N", "1-20", "--screensavepreview", "4 Omarchy"):
+            self.assertIn(text, out)
+
+    def test_bad_options_are_errors(self):
+        for args in (["--bogus"], ["--sped", "1"], ["--speed"], ["--speed", "abc"], ["--speed", "3"],
+                     ["--speed", "0.1"], ["--chars", "0"], ["--chars", "21"], ["--chars", "1.5"],
+                     ["--map", "4"], ["--map", "-1"], ["--theme", "5"], ["--theme", "x"],
+                     ["--screensaver", "--screensavepreview"], ["extra"]):
+            with self.subTest(args=args):
+                r = self.run_cli(*args)
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn("usage: hackterm", r.stderr)
+                self.assertIn("error:", r.stderr)
+                self.assertEqual(r.stdout, "")
+
+    def test_good_options_parse(self):
+        a = hk.parse_args(["--no-boot", "--theme", "1", "--map", "3", "--speed", "0.25", "--chars", "20"])
+        self.assertEqual((a.no_boot, a.theme, a.map, a.speed, a.chars), (True, 1, 3, 0.25, 20))
+        a = hk.parse_args(["--speed=2", "--chars=1", "--screensavepreview"])
+        self.assertEqual((a.speed, a.chars, a.screensavepreview, a.screensaver), (2.0, 1, True, False))
+        a = hk.parse_args([])
+        self.assertEqual((a.no_boot, a.theme, a.map, a.speed, a.chars, a.screensaver), (False,) + (None,) * 4 + (False,))
+
+    def test_omarchy_theme_needs_omarchy(self):
+        orig = hk.omarchy_theme
+        try:
+            hk.omarchy_theme = lambda: None
+            with self.assertRaises(SystemExit), open(os.devnull, "w") as null:
+                err, sys.stderr = sys.stderr, null
+                try:
+                    hk.parse_args(["--theme", "4"])
+                finally:
+                    sys.stderr = err
+            hk.omarchy_theme = lambda: hk.THEMES[0]
+            self.assertEqual(hk.parse_args(["--theme", "4"]).theme, 4)
+        finally:
+            hk.omarchy_theme = orig
+
     def test_needs_a_terminal(self):
         r = subprocess.run([sys.executable, SCRIPT], stdin=subprocess.DEVNULL, capture_output=True,
                            text=True, timeout=30)

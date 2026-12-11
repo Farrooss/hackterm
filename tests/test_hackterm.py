@@ -23,6 +23,7 @@ import termios
 import threading
 import time
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -145,6 +146,7 @@ class Keys(unittest.TestCase):
                          ["TYPE", "TYPE", "TAB", "BTAB", "F1", "F10", "QUIT"])
         self.assertEqual(hk.parse_keys("\x1b"), ["ESC"])
         self.assertEqual(hk.parse_keys("\x1b[24~\x10\x12x"), ["F12", "FREEZE", "CRT", "TYPE"])
+        self.assertEqual(hk.parse_keys("\x06"), ["ZH"])
 
 
 class Features(unittest.TestCase):
@@ -170,6 +172,71 @@ class Features(unittest.TestCase):
         app.on_key("ESC", 1.5)
         with self.assertRaises(SystemExit):
             app.on_key("ESC", 1.6)
+
+    def test_ctrl_f_glitches_into_chinese_for_a_second(self):
+        app = self.app()
+        for k in range(30):
+            app.on_key("TYPE", k / 10)
+            app.update(0.1, k / 10)
+        pos = app.typer.pos
+        app.on_key("ZH", 3.0)
+        self.assertEqual(app.typer.pos, pos)          # Ctrl-F types nothing
+        for t, chinese in ((3.05, True), (3.5, True), (3.95, True), (4.1, False)):
+            app.update(0.05, t)
+            app.draw(t)
+            text = "".join(app.scr.ch)
+            self.assertEqual("" in app.scr.ch, chinese, t)   # tearing in, held, tearing back, gone
+            if t == 3.5:
+                self.assertIn("终端", text)
+                self.assertIn("密码破解", text)
+            self.assertIn("#include", text)            # the code stays as it is
+            ch, w = app.scr.ch, app.scr.w
+            for i, c in enumerate(ch):                 # every double-width character has its right half
+                if hk.WIDE_CH.match(c):
+                    self.assertEqual(ch[i + 1] if i % w < w - 1 else None, "", (t, i, c))
+                if c == "":
+                    self.assertTrue(i % w and hk.WIDE_CH.match(ch[i - 1]), (t, i))
+
+    def test_wide_characters_render_to_the_terminal_width(self):
+        app = self.app()
+        app.on_key("ZH", 1.0)
+        app.update(0.1, 1.5)
+        app.draw(1.5)
+        sent = []
+
+        def write(fd, data):
+            sent.append(data)
+            return len(data)
+        with unittest.mock.patch.object(hk.os, "write", write), \
+                unittest.mock.patch.object(hk.sys.stdout, "fileno", lambda: 1):
+            app.scr.render()
+        out = b"".join(sent).decode()
+        rows = {}
+        for m in re.finditer(r"\x1b\[(\d+);(\d+)H((?:\x1b\[[0-9;]*m|[^\x1b])*)", out):
+            y, x = int(m.group(1)), int(m.group(2))
+            text = re.sub(r"\x1b\[[0-9;]*m", "", m.group(3))
+            width = sum(2 if hk.WIDE_CH.match(c) else 1 for c in text)
+            rows[y] = max(rows.get(y, 0), x - 1 + width)
+        self.assertEqual(set(rows.values()), {120})
+
+    def test_chinese_glitch_is_a_random_event_and_in_the_screensaver(self):
+        app = self.app()
+        app.start_saver(preview=True)
+        t = 0.0
+        while app.zh_at < 0 and t < 60:
+            app.update(0.1, t)
+            t = round(t + 0.1, 6)
+        self.assertGreater(app.zh_at, 0)
+        app = self.app()
+        hk.R.seed(1)
+        seen = set()
+        for k in range(400):                       # the random events now include it
+            app.next_event = app.last_popup = -999
+            app.overlay = None
+            app.zh_at = -99
+            app.update(0.1, 1000.0 + k * 200)
+            seen.add("zh" if app.zh_at > 0 else type(app.overlay).__name__)
+        self.assertIn("zh", seen)
 
     def test_freeze_holds_the_frame(self):
         app = self.app()

@@ -8,6 +8,7 @@ F6 show/hide key hints         F7 / F8 -> slower / faster
 F9 cycle map panel (globe, network, radar, traceroute)
 F10 melt a corner of the screen     F12 help card
 Ctrl-P freeze the frame (for screenshots)     Ctrl-R CRT scanlines
+Ctrl-F glitch into Chinese for a second (also happens on its own now and then)
 Esc Esc / Ctrl-C -> quit      (--screensaver: any key quits)
 """
 import argparse
@@ -139,6 +140,19 @@ class Screen:
         self.w = self.h = self.tw = self.tht = 0
         self.mx = self.my = self.ox = self.oy = 0
         self.pad = 0
+        self.lang = None   # a ZH-style dict while the screen glitches into another language
+        self.wide = False  # whether this frame holds double-width characters
+
+    def tr(self, s):
+        """s in the current glitch language: known words swapped, everything else as it is."""
+        if not self.lang:
+            return s
+        return ZH_WORDS.sub(lambda m: ZH[m.group(1)], s)
+
+    def cells(self, s):
+        """How many terminal cells s takes once translated: Chinese characters take two."""
+        s = self.tr(s)
+        return len(s) + len(WIDE_CH.findall(s)) if self.lang else len(s)
 
     def resize(self, w, h, mx=0, my=0):
         self.tw, self.tht = w, h
@@ -149,6 +163,7 @@ class Screen:
 
     def clear(self, bg):
         n = self.w * self.h
+        self.wide = False
         self.ch = [" "] * n
         self.fg = [0] * n
         self.bg = [bg] * n
@@ -184,11 +199,41 @@ class Screen:
                 self.bg[i] = bg
 
     def text(self, x, y, s, fg, bg=None, maxw=None):
+        if self.lang:
+            s = self.tr(s)
+            if WIDE_CH.search(s):
+                return self.wide_text(x, y, s, fg, bg, maxw)
         if maxw is not None:
             s = s[:max(0, maxw)]
         for k, c in enumerate(s):
             self.put(x + k, y, c, fg, bg)
         return x + len(s)
+
+    def wide_text(self, x, y, s, fg, bg, maxw):
+        """Text with double-width characters: each takes its cell and the next, which holds ""."""
+        room = float("inf") if maxw is None else max(0, maxw)
+        used = 0
+        for c in s:
+            n = 2 if WIDE_CH.match(c) else 1
+            if used + n > room:
+                break
+            self.put(x, y, c, fg, bg)
+            if n == 2:
+                self.put(x + 1, y, "", fg, bg)
+                self.wide = True
+            x += n
+            used += n
+        return x
+
+    def fix_wide(self):
+        """Blank any half of a double-width character that something else drew over or tore off."""
+        ch, w = self.ch, self.w
+        for i, c in enumerate(ch):
+            if c == "":
+                if i % w == 0 or not WIDE_CH.match(ch[i - 1]):
+                    ch[i] = " "
+            elif c > "\u3000" and WIDE_CH.match(c) and (i % w == w - 1 or ch[i + 1] != ""):
+                ch[i] = " "
 
     def fill(self, x, y, w, h, bg, c=" "):
         for yy in range(y, y + h):
@@ -217,8 +262,8 @@ class Screen:
         end = x + 2
         if title and room > 0:
             t = f" {title} "[:room]
-            tx = x + 2 + max(0, min(toff, room - len(t)))   # titles may sit further along the border
-            end = self.text(tx, y, t, tcol or col, chip)
+            tx = x + 2 + max(0, min(toff, room - self.cells(t)))   # titles may sit further along the border
+            end = self.text(tx, y, t, tcol or col, chip, maxw=room)
             if chip is not None:   # round the chip's ends
                 self.put(tx - 1, y, "▐", chip)
                 self.put(end, y, "▌", chip)
@@ -228,8 +273,9 @@ class Screen:
                 end = self.text(end + 1, y, f" {detail} "[:left - 1], bcol or col)
         if badge:
             badge, bc = badge if isinstance(badge, tuple) else (badge, bcol or col)
-            if end + len(badge) + 4 < x + w - 2:
-                self.text(x + w - 4 - len(badge), y, f" {badge} ", bc)
+            bw = self.cells(badge)
+            if end + bw + 4 < x + w - 2:
+                self.text(x + w - 4 - bw, y, f" {badge} ", bc)
 
     def render(self):
         out = ["\x1b[?2026h"]
@@ -244,6 +290,9 @@ class Screen:
                 i = base + x
                 c, f, b = ch[i], fg[i], bg[i]
                 if prev is not None and prev[0][i] == c and prev[1][i] == f and prev[2][i] == b:
+                    synced = False
+                    continue
+                if c == "":   # the right half of a double-width character: already printed
                     synced = False
                     continue
                 if not synced:
@@ -1198,6 +1247,32 @@ MISSION_HOSTS = ["gibson.corp", "ellingson-min", "mainframe-07", "vault-9.corp",
                  "ice-palace", "dc01.corp", "swift-gw"]
 STAGES = ["RECON", "BREACH", "ESCALATE", "EXFIL", "COVER"]
 
+# Ctrl-F, and now and then on its own: for a second the screen glitches into Chinese. Words not
+# listed stay as they are; the code and the hex dump always do.
+ZH = {
+    "HACKTERM": "黑客终端", "GLOBAL NODE MAP": "全球节点图", "NETWORK MAP": "网络拓扑", "RADAR": "雷达",
+    "TRACEROUTE": "路由追踪", "MEMORY": "内存", "TERMINAL": "终端", "PASSWORD CRACKER": "密码破解",
+    "SYSTEMS": "系统", "LIVE": "实时", "FIREWALL LAYERS": "防火墙层", "PORT SCAN": "端口扫描",
+    "BREACHED": "已突破", "LOCKED": "已锁定", "OPEN": "开放", "FILT": "过滤", "CLOS": "关闭",
+    "PROXY CHAIN": "代理链", "UPTIME": "运行时间", "ENTROPY": "熵值", "TARGET": "目标",
+    "ATTEMPTS": "尝试", "RATE": "速率", "MODE": "模式", "OP": "行动", "HOPS": "跳", "LOAD": "负载",
+    "chars/s": "字/秒", "auto": "自动", "GPU": "显卡", "CPU": "处理器", "NET": "网络", "MEM": "内存",
+    "FOUND": "已破解", "UPLINK": "上行链路", "SECURE": "安全", "PROXIES": "代理", "NODE": "节点",
+    "RECON": "侦察", "BREACH": "突破", "ESCALATE": "提权", "EXFIL": "窃取", "COVER": "掩护",
+    "NIGHTSHADE": "夜影", "BLACK ICE": "黑冰", "GLASS HOUSE": "玻璃屋", "IRON VEIL": "铁幕",
+    "SILENT ORCHID": "静兰", "ZERO HOUR": "零时", "DEAD DROP": "死信箱", "NEON GHOST": "霓虹幽灵",
+    "COLD FUSION": "冷聚变", "PALE HORSE": "白马",
+    "grant": "授权", "alert": "警报", "trace": "追踪", "matrix": "矩阵", "exfil": "窃取",
+    "theme": "主题", "hints": "提示", "map": "地图", "melt": "熔化", "speed": "速度",
+    "help": "帮助", "quit": "退出",
+}
+ZH_WORDS = re.compile(r"(?<![A-Za-z])(" + "|".join(re.escape(k) for k in sorted(ZH, key=len, reverse=True))
+                      + r")(?![A-Za-z])")
+WIDE_CH = re.compile("[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e00-\u9fff"
+                     "\ua000-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe4f\uff00-\uff60\uffe0-\uffe6]")
+ZH_DUR = 1.0     # how long the screen stays in Chinese
+ZH_TEAR = 0.15   # at each end, the two versions tear into each other
+
 
 class Mission:
     """The operation shown in the header: five stages that fill as you type. Typing fast gets
@@ -1471,7 +1546,7 @@ HELP_KEYS = [("any key", "type exploit code"), ("Tab", "ACCESS GRANTED"), ("S-Ta
              ("F4", "next theme"), ("F5", "random events on/off"), ("F6", "hide key hints"),
              ("F7 F8", "slower / faster"), ("F9", "next map"), ("F10", "melt a corner"),
              ("F12", "this help"), ("Ctrl-P", "freeze frame"), ("Ctrl-R", "CRT scanlines"),
-             ("Esc Esc", "quit")]
+             ("Ctrl-F", "glitch into Chinese"), ("Esc Esc", "quit")]
 HELP_TIPS = [("--target NAME", "your own target"), ("--theme synthwave", "neon theme"),
              ("--no-boot + F6", "for a prank"), ("--crt", "start with scanlines")]
 
@@ -1546,6 +1621,8 @@ def parse_keys(s):
             keys.append("FREEZE")   # Ctrl-P
         elif c == "\x12":
             keys.append("CRT")      # Ctrl-R
+        elif c == "\x06":
+            keys.append("ZH")       # Ctrl-F
         else:
             keys.append("TYPE")
         i += 1
@@ -1649,14 +1726,15 @@ SHUFFLE_EVERY = 240              # seconds between layout reshuffles
 SHUFFLE_VARIANTS = [0, 1, 3, 2]  # normal, mirrored, mirrored + flipped, flipped
 SHUFFLE_RATIOS = [(0.42, 0.40, 0.66), (0.37, 0.45, 0.61), (0.47, 0.35, 0.70), (0.40, 0.43, 0.63)]
 MAP_EVERY = 90                   # seconds before the map panel moves to the next map
+ZH_EVERY = (180, 360)            # seconds between glitches into Chinese
 RAIN_EVERY = (480, 720)          # seconds between matrix-rain interludes
 BLACKOUT_EVERY, BLACKOUT_LEN = 900, 2.5   # a fully dark screen now and then
 SAVER_TIMING = dict(drift=DRIFT_EVERY, shuffle=SHUFFLE_EVERY, map=MAP_EVERY,
                     rain_first=RAIN_EVERY, rain=RAIN_EVERY, rain_len=12,
-                    blackout=BLACKOUT_EVERY, blackout_len=BLACKOUT_LEN)
+                    blackout=BLACKOUT_EVERY, blackout_len=BLACKOUT_LEN, zh=ZH_EVERY)
 # --screensavepreview: the same things, squeezed so all of them happen in the first minute
 PREVIEW_TIMING = dict(drift=2, shuffle=8, map=6, rain_first=(34, 35), rain=(55, 65), rain_len=6,
-                      blackout=50, blackout_len=2.5)
+                      blackout=50, blackout_len=2.5, zh=(22, 23))
 
 
 class App:
@@ -1685,6 +1763,13 @@ class App:
             self.next_rain = t + R.uniform(*self.tm["rain"])
             if not self.overlay and self.matrix_until < t and not self.melt:
                 self.trigger("matrix", t)
+        if self.next_zh is None or t > self.next_zh:   # own dice, so the other scenes stay as they were
+            fire = self.next_zh is not None
+            self.next_zh = t + self.zh_dice.uniform(*self.tm["zh"])
+            if not fire:
+                return
+            if not self.overlay and self.matrix_until < t and not self.melt:
+                self.zh_at = t
 
     def blackout(self, t):
         every, length = self.tm["blackout"], self.tm["blackout_len"]
@@ -1778,6 +1863,9 @@ class App:
         self.crt_map = None
         self.crt_cache = {}
         self.typed = []        # (time, characters) of recent keypresses, for the typing rate
+        self.zh_at = -99       # Ctrl-F: when the screen last glitched into Chinese
+        self.next_zh = None    # the screensaver's next one
+        self.zh_dice = random.Random(2600)
 
     def theme_index(self, n):
         """The position in self.themes of theme n as --theme numbers them (see THEME_NAMES)."""
@@ -1812,6 +1900,9 @@ class App:
             m = self.mission
             self.overlay = Banner(t, "MISSION COMPLETE", f"OP {m.codename} :: {m.target} owned", "pri", 3.4)
             self.flash_until = t + 0.12
+        elif name == "zh":
+            self.glitch_until = 0   # the tear is the glitch
+            self.zh_at = t
         elif name == "matrix":
             self.overlay = None
             self.matrix_until = 0 if self.matrix_until > t else t + self.tm["rain_len"]
@@ -1856,6 +1947,8 @@ class App:
             self.trigger("grant", t)
         elif k == "BTAB":
             self.trigger("deny", t)
+        elif k == "ZH":
+            self.trigger("zh", t)
         elif k == "F1":
             self.trigger("trace", t)
         elif k == "F2":
@@ -1952,7 +2045,7 @@ class App:
         if self.auto_events and t > self.next_event:
             self.next_event = t + R.uniform(60, 120)
             if quiet:
-                self.trigger(R.choice(["trace", "exfil", "grant", "deny"]), t)
+                self.trigger(R.choice(["trace", "exfil", "grant", "deny", "zh"]), t)
                 self.last_popup = t
 
     # ── draw
@@ -1964,17 +2057,64 @@ class App:
             if t - t0 < 1.5:   # say so briefly, then get out of the way of the screenshot
                 self.pill(" ◼ FROZEN :: any key resumes ", th)
             return
+        zh = 0 <= t - self.zh_at < ZH_DUR
+        if zh != bool(scr.lang):   # a clean slate when the language changes
+            scr.prev = None
+        if not zh:
+            scr.lang = None
+            if self.draw_frame(t):
+                self.effects(t)
+            return
+        p = t - self.zh_at
+        tear = p < ZH_TEAR or p > ZH_DUR - ZH_TEAR
+        if tear:   # draw the English frame too, with the same dice, to tear the two together
+            state = R.getstate()
+            scr.lang = None
+            self.draw_frame(t)
+            en = (scr.ch[:], scr.fg[:], scr.bg[:])
+            R.setstate(state)
+        scr.lang = ZH
+        if self.draw_frame(t):
+            if tear:
+                self.tear(en, t)
+            self.effects(t)
+        if scr.wide:
+            scr.fix_wide()
+
+    def tear(self, en, t):
+        """Bands of rows from the English frame, some shifted sideways, over the Chinese one."""
+        scr = self.scr
+        W, H = scr.w, scr.h
+        rnd = random.Random(int(t * 40))
+        y, k = 0, rnd.randrange(2)
+        while y < H:
+            hh = rnd.randint(1, 3)
+            k += 1
+            src = en if (k % 2 == 0) != (rnd.random() < 0.25) else (scr.ch, scr.fg, scr.bg)
+            off = rnd.choice([-1, 1]) * rnd.randint(1, 9) if rnd.random() < 0.6 else 0
+            for yy in range(y, min(H, y + hh)):
+                b = yy * W
+                for dst, row in zip((scr.ch, scr.fg, scr.bg), src):
+                    line = row[b:b + W]
+                    if off:
+                        line = line[-off:] + line[:-off]
+                    dst[b:b + W] = line
+            y += hh
+
+    def draw_frame(self, t):
+        """Everything but the effects on top. False when there is nothing to put effects on."""
+        scr, th = self.scr, self.th
         bgc = th["bg"]
         if t < self.flash_until:
             bgc = mix(th["bg"], th["pri"], 0.5)
         if self.blackout(t):
             scr.clear(0)
-            return
+            return False
         scr.clear(bgc)
         if scr.w < 60 or scr.h < 20:
             msg = "ENLARGE TERMINAL ▸ 60×20 MIN"
             scr.text(max(0, (scr.w - len(msg)) // 2), scr.h // 2, msg, th["pri"])
-            return
+            return False
         if self.phase == "boot":
             self.draw_boot(t)
         elif self.matrix_until > t:
@@ -1989,6 +2129,9 @@ class App:
             self.pill(f" {self.toast[1]} ", th)
         if self.melt and self.phase == "main":
             self.draw_melt(t)
+        return True
+
+    def effects(self, t):
         if t < self.glitch_until:
             self.glitch()
         if self.crt:
@@ -2168,7 +2311,11 @@ class App:
             else:
                 scr.box(x, y, w, h, col, title, th["bg"], bg=pbg, detail=detail, badge=badge,
                         bcol=th["dim"], chip=chip)
+            lang = scr.lang
+            if part is self.typer:   # the code stays as it is
+                scr.lang = None
             part.draw(scr, x + pad, y + 1, w - shrink, h - 2, th, t)
+            scr.lang = lang
 
         # footer: key caps, or the activity log when hints are hidden
         fb = th["bg"] if self.saver else mix(th["bg"], th["pri"], 0.07)
@@ -2214,9 +2361,9 @@ class App:
         dot = "●" if int(t * 2) % 2 else "○"
         link = f"{dot} 7 HOPS"
         if right - left > 80:
-            right -= len(link) + 4
-            scr.text(right + 1, 0, link, th["pri"], hb)
-            scr.text(right + len(link) + 2, 0, "│", th["faint"], hb)
+            right -= scr.cells(link) + 4
+            end = scr.text(right + 1, 0, link, th["pri"], hb)
+            scr.text(end + 1, 0, "│", th["faint"], hb)
         room = right - left - 2
         if alarm or t < self.alarm_until:
             mid = "!! INTRUSION COUNTERMEASURES ACTIVE !!"
@@ -2228,6 +2375,7 @@ class App:
         op = [(f"OP {m.codename}", th["acc"]), (" ▸ ", th["dim"]), (target, th["hi"])]
         stages = []
         for k, name in enumerate(STAGES):
+            name = scr.tr(name)
             if k:
                 stages.append((" ━ ", th["pri"] if k <= int(m.p) else th["dim"]))
             if k < int(m.p) or m.done:
@@ -2241,11 +2389,11 @@ class App:
         if m.done:
             stages.append(("  ✓", th["hi"]))
         bar = int(10 * m.p / len(STAGES))
-        compact = [(STAGES[m.stage] + " ", th["warn"]), ("━" * bar, th["pri"]), ("━" * (10 - bar), th["faint"]),
+        compact = [(scr.tr(STAGES[m.stage]) + " ", th["warn"]), ("━" * bar, th["pri"]), ("━" * (10 - bar), th["faint"]),
                    (f" {m.stage + 1}/{len(STAGES)}", th["dim"])]
 
         def width(parts):
-            return sum(len(p) for p, _ in parts)
+            return sum(scr.cells(p) for p, _ in parts)
         for parts in (op + [("   ", None)] + stages, stages, op + [("  ", None)] + compact, compact):
             if width(parts) <= room:
                 cx = left + (room - width(parts)) // 2

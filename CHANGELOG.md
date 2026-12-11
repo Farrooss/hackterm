@@ -23,6 +23,10 @@
 - `Ctrl-R` and `--crt` turn on CRT scanlines and darker corners.
 - Two themes, synthwave and ghost, chosen by name (`--theme synthwave`) or with `F4`.
   `--theme` now takes any theme's name; the numbers 0 to 4 mean what they did.
+- `Ctrl-F` glitches the screen into Chinese for a second: it tears in, holds, and tears back.
+  It is also one of the random events, and the screensaver does it every few minutes.
+  The code and the memory dump stay as they are. It needs a font with Chinese characters.
+- Double-width characters are drawn properly, two cells each.
 
 ## [0.0.6] - 2026-12-01
 

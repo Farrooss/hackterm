@@ -6,7 +6,8 @@ Tab            -> ACCESS GRANTED          Shift-Tab -> INTRUSION ALERT
 F1 trace       F2 matrix       F3 exfil       F4 theme       F5 auto-events
 F6 show/hide key hints         F7 / F8 -> slower / faster
 F9 cycle map panel (globe, network, radar, traceroute)
-F10 melt a corner of the screen
+F10 melt a corner of the screen     F12 help card
+Ctrl-P freeze the frame (for screenshots)     Ctrl-R CRT scanlines
 Esc Esc / Ctrl-C -> quit      (--screensaver: any key quits)
 """
 import argparse
@@ -44,6 +45,21 @@ def mix(a, b, t):
     return rgb(ar + (br - ar) * t, ag + (bg - ag) * t, ab + (bb - ab) * t)
 
 
+def meter(scr, x, y, w, frac, col, empty):
+    """A thin progress line: filled in col, the rest in empty, with a half-cell end for smoothness."""
+    if w <= 0:
+        return
+    frac = 0.0 if frac < 0 else 1.0 if frac > 1 else frac
+    halves = int(w * 2 * frac)
+    full = halves // 2
+    scr.text(x, y, "━" * full, col)
+    if halves % 2 and full < w:
+        scr.put(x + full, y, "╸", col)
+        scr.text(x + full + 1, y, "━" * (w - full - 1), empty)
+    else:
+        scr.text(x + full, y, "━" * (w - full), empty)
+
+
 def mk_theme(name, pri, acc, hi, warn, alert, bg, txt):
     return {
         "name": name, "pri": pri, "acc": acc, "hi": hi, "warn": warn,
@@ -63,6 +79,15 @@ THEMES = [
     mk_theme("RED TEAM", rgb(255, 40, 60), rgb(255, 150, 160), rgb(255, 235, 235),
              rgb(255, 200, 0), rgb(255, 255, 255), rgb(10, 2, 3), rgb(230, 110, 120)),
 ]
+# Themes picked by name only (--theme synthwave), so --theme 0-4 keep their old meaning.
+# They come after the Omarchy theme when F4 cycles.
+EXTRA_THEMES = [
+    mk_theme("SYNTHWAVE", rgb(255, 60, 200), rgb(0, 230, 255), rgb(255, 240, 250),
+             rgb(255, 150, 40), rgb(255, 50, 80), rgb(13, 4, 22), rgb(220, 150, 235)),
+    mk_theme("GHOST", rgb(215, 230, 240), rgb(110, 210, 255), rgb(255, 255, 255),
+             rgb(255, 205, 90), rgb(255, 80, 90), rgb(6, 8, 11), rgb(160, 175, 190)),
+]
+THEME_NAMES = ["phosphor", "amber", "cyber", "redteam", "omarchy", "synthwave", "ghost"]
 
 
 def lum(c):
@@ -170,7 +195,10 @@ class Screen:
             for xx in range(x, x + w):
                 self.put(xx, yy, c, bg, bg)
 
-    def box(self, x, y, w, h, col, title=None, tcol=None, bg=None, toff=0):
+    def box(self, x, y, w, h, col, title=None, tcol=None, bg=None, toff=0, detail=None, badge=None,
+            bcol=None, chip=None):
+        """A rounded box. The title sits in a small tinted chip on the top border, followed by
+        an optional detail; a badge can sit at the right end of the top border."""
         if w < 2 or h < 2:
             return
         if bg is not None:
@@ -181,16 +209,27 @@ class Screen:
         for yy in range(y + 1, y + h - 1):
             self.put(x, yy, "│", col)
             self.put(x + w - 1, yy, "│", col)
-        self.put(x, y, "┌", col)
-        self.put(x + w - 1, y, "┐", col)
-        self.put(x, y + h - 1, "└", col)
-        self.put(x + w - 1, y + h - 1, "┘", col)
-        if title:
-            t = f" {title} "[: max(0, w - 6)]
-            x += max(0, min(toff, w - 6 - len(t)))   # titles may sit further along the border
-            self.put(x + 2, y, "┤", col)
-            self.text(x + 3, y, t, tcol or col)
-            self.put(x + 3 + len(t), y, "├", col)
+        self.put(x, y, "╭", col)
+        self.put(x + w - 1, y, "╮", col)
+        self.put(x, y + h - 1, "╰", col)
+        self.put(x + w - 1, y + h - 1, "╯", col)
+        room = w - 6
+        end = x + 2
+        if title and room > 0:
+            t = f" {title} "[:room]
+            tx = x + 2 + max(0, min(toff, room - len(t)))   # titles may sit further along the border
+            end = self.text(tx, y, t, tcol or col, chip)
+            if chip is not None:   # round the chip's ends
+                self.put(tx - 1, y, "▐", chip)
+                self.put(end, y, "▌", chip)
+                end += 1
+            left = x + w - 3 - end
+            if detail and left > 4:
+                end = self.text(end + 1, y, f" {detail} "[:left - 1], bcol or col)
+        if badge:
+            badge, bc = badge if isinstance(badge, tuple) else (badge, bcol or col)
+            if end + len(badge) + 4 < x + w - 2:
+                self.text(x + w - 4 - len(badge), y, f" {badge} ", bc)
 
     def render(self):
         out = ["\x1b[?2026h"]
@@ -286,7 +325,9 @@ def big_width(s):
     return sum(len(FONT.get(c, FONT[" "])[0]) + 1 for c in s.upper()) - 1
 
 
-def draw_big(scr, x, y, s, col, shadow=None, glitch=0.0):
+def draw_big(scr, x, y, s, col, shadow=None, glitch=0.0, top=None):
+    """Big letters with an optional drop shadow; with top, the letters fade from top to col."""
+    rows = [mix(top, col, ry / 4) if top is not None else col for ry in range(5)]
     cx = x
     for c in s.upper():
         g = FONT.get(c, FONT[" "])
@@ -304,7 +345,7 @@ def draw_big(scr, x, y, s, col, shadow=None, glitch=0.0):
             off = R.randint(-2, 2) if glitch and R.random() < glitch else 0
             for rx, p in enumerate(row):
                 if p == "#":
-                    scr.put(cx + rx + off, y + ry, "█", col)
+                    scr.put(cx + rx + off, y + ry, "█", rows[ry])
         cx += len(g[0]) + 1
 
 
@@ -1075,11 +1116,14 @@ SECRETS = ["Tr0ub4dor&3x", "god$mode1337", "Sw0rdf1sh!!", "c0rrectH0rse", "Z3r0C
 
 
 class Cracker:
-    def __init__(self):
+    def __init__(self, host=None):
+        self.host = host       # a function giving the mission's target host, if there is one
         self.new()
 
     def new(self):
         self.target = R.choice(TARGETS)
+        if self.host:
+            self.target = self.target.split("@")[0] + "@" + self.host()
         self.secret = R.choice(SECRETS)
         self.locked = 0
         self.prog = 0.0
@@ -1140,12 +1184,51 @@ class Cracker:
             scr.text(x, ry, s, th["txt"], maxw=w)
         if ry + 1 < y + h:
             total = len(self.secret)
-            frac = (self.locked + min(self.prog, 0.99)) / total
+            frac = min(1.0, (self.locked + min(self.prog, 0.99)) / total)
             bw = w - 8
-            fill = int(bw * frac)
-            scr.text(x, ry + 1, "█" * fill, th["pri"], maxw=bw)
-            scr.text(x + fill, ry + 1, "░" * (bw - fill), th["faint"])
+            meter(scr, x, ry + 1, bw, frac, th["hi"] if self.done_t is not None else th["pri"], th["faint"])
             scr.text(x + bw + 1, ry + 1, f"{frac * 100:5.1f}%", th["hi"])
+
+
+# ─────────────────────────────── mission ─────────────────────────────────────
+
+CODENAMES = ["NIGHTSHADE", "BLACK ICE", "GLASS HOUSE", "IRON VEIL", "SILENT ORCHID", "ZERO HOUR",
+             "DEAD DROP", "NEON GHOST", "COLD FUSION", "PALE HORSE"]
+MISSION_HOSTS = ["gibson.corp", "ellingson-min", "mainframe-07", "vault-9.corp", "orbital-relay",
+                 "ice-palace", "dc01.corp", "swift-gw"]
+STAGES = ["RECON", "BREACH", "ESCALATE", "EXFIL", "COVER"]
+
+
+class Mission:
+    """The operation shown in the header: five stages that fill as you type. Typing fast gets
+    through a mission in under a minute; left alone it takes a few minutes."""
+    RATE = 0.03      # stages per second on its own (times the panel speed)
+    PER_KEY = 0.012  # stages per keypress
+
+    def __init__(self, target=None):
+        self.fixed = target    # --target: every mission is against this
+        self.n = 0
+        self.new()
+
+    def new(self):
+        self.n += 1
+        self.codename = R.choice(CODENAMES)
+        self.target = self.fixed or R.choice(MISSION_HOSTS)
+        self.p = 0.0           # 0 to len(STAGES)
+
+    @property
+    def done(self):
+        return self.p >= len(STAGES)
+
+    @property
+    def stage(self):
+        return min(int(self.p), len(STAGES) - 1)
+
+    def boost(self, amt):
+        self.p = min(len(STAGES), self.p + amt)
+
+    def update(self, dt):
+        self.boost(dt * self.RATE)
 
 
 # ─────────────────────────────── systems ─────────────────────────────────────
@@ -1210,30 +1293,31 @@ class Systems:
             v = 0.62 + 0.05 * math.sin(t)
             bw = w - 10
             scr.text(x, yy, "MEM", th["dim"])
-            scr.text(x + 4, yy, "■" * int(bw * v), th["acc"])
-            scr.text(x + 4 + int(bw * v), yy, "■" * (bw - int(bw * v)), th["faint"])
+            meter(scr, x + 4, yy, bw, v, th["acc"], th["faint"])
             scr.text(x + 5 + bw, yy, f"{int(v * 32)}G", th["hi"])
         rows.append(mem)
         rows.append(None)
 
         def hdr(s):
-            return lambda yy: scr.text(x, yy, s, th["acc"], maxw=w)
+            def f(yy):
+                cx = scr.text(x, yy, s, th["acc"], maxw=w)
+                scr.text(cx + 1, yy, "─" * (x + w - cx - 1), th["faint"])
+            return f
         rows.append(hdr("FIREWALL LAYERS"))
         for L in range(5):
             def fw(yy, L=L):
                 scr.text(x, yy, f" L{L + 1}", th["dim"])
                 bw = max(3, w - 17)
                 if L < self.layer:
-                    scr.text(x + 4, yy, "█" * bw, th["pri"])
+                    meter(scr, x + 4, yy, bw, 1.0, th["pri"], th["faint"])
                     scr.text(x + 5 + bw, yy, "BREACHED", th["pri"], maxw=w - bw - 5)
                 elif L == self.layer and self.reset_t is None:
                     f = int(bw * self.lprog)
-                    scr.text(x + 4, yy, "█" * f, th["warn"])
-                    scr.text(x + 4 + f, yy, "░" * (bw - f), th["faint"])
+                    meter(scr, x + 4, yy, bw, self.lprog, th["warn"], th["faint"])
                     if int(t * 4) % 2:
                         scr.text(x + 5 + bw, yy, "BYPASS…", th["warn"], maxw=w - bw - 5)
                 else:
-                    scr.text(x + 4, yy, "░" * bw, th["faint"])
+                    meter(scr, x + 4, yy, bw, 0.0, th["pri"], th["faint"])
                     scr.text(x + 5 + bw, yy, "LOCKED", th["dim"], maxw=w - bw - 5)
             rows.append(fw)
         if self.reset_t is not None:
@@ -1253,7 +1337,10 @@ class Systems:
                     cx = x + c * (w // cols)
                     scanning = (self.scan_i // 3) == k + c
                     scr.text(cx, yy, f"{p:>5}/{svc:<5}", th["hi"] if scanning else th["txt"])
-                    scr.text(cx + 12, yy, st[:4], col, maxw=w // cols - 12)
+                    if w // cols - 12 >= 7:
+                        scr.text(cx + 12, yy, f" {st[:4]} ", col, mix(th["bg"], col, 0.16))
+                    else:
+                        scr.text(cx + 12, yy, st[:4], col, maxw=w // cols - 12)
             rows.append(pr)
         rows.append(None)
 
@@ -1306,7 +1393,7 @@ class Banner(Overlay):
             x, y, w, h = self.center_box(scr, w, h, th, col)
             # wipe-in reveal
             draw_big(scr, x + 5, y + 2, self.big, col, mix(th["bg"], col, 0.35),
-                     glitch=0.25 if e < 0.35 else 0.02)
+                     glitch=0.25 if e < 0.35 else 0.02, top=th["hi"] if col != th["hi"] else None)
             reveal = min(1, e / 0.4)
             for yy in range(y + 1, y + h - 1):
                 for xx in range(x + 1 + int((w - 2) * reveal), x + w - 1):
@@ -1335,9 +1422,7 @@ class Trace(Overlay):
             scr.text(x + 3, y + 2, "INCOMING TRACE FROM: FBI-CYBER/NODE-44", col)
             scr.text(x + 3, y + 4, f"TIME TO LOCATE  00:{int(left):02d}.{int((left % 1) * 100):02d}", th["warn"])
             bw = w - 6
-            f = int(bw * e / 3.0)
-            scr.text(x + 3, y + 6, "█" * f, th["alert"])
-            scr.text(x + 3 + f, y + 6, "░" * (bw - f), th["faint"])
+            meter(scr, x + 3, y + 6, bw, e / 3.0, th["alert"], th["faint"])
             scr.text(x + 3, y + 8, "triangulating: " + ".".join(str(R.randrange(256)) for _ in range(4)),
                      th["dim"])
         else:
@@ -1366,9 +1451,7 @@ class Exfil(Overlay):
         frac = min(1.0, (e / 5.5) ** 0.85)
         scr.text(x + 3, y + 2, f"DOWNLOADING  /var/core/mainframe.db  ({self.size:.2f} GB)", th["hi"], maxw=w - 6)
         bw = w - 14
-        f = int(bw * frac)
-        scr.text(x + 3, y + 4, "▓" * f, th["pri"])
-        scr.text(x + 3 + f, y + 4, "░" * (bw - f), th["faint"])
+        meter(scr, x + 3, y + 4, bw, frac, th["pri"], th["faint"])
         scr.text(x + 4 + bw, y + 4, f"{frac * 100:5.1f}%", th["hi"])
         spd = 0 if frac >= 1 else 80 + 40 * math.sin(e * 3) + R.random() * 15
         eta = 0 if frac >= 1 else (1 - frac) * 5.5
@@ -1383,10 +1466,59 @@ class Exfil(Overlay):
             scr.text(x + (w - 22) // 2, y + h - 2, "TRANSFER COMPLETE", th["hi"])
 
 
+HELP_KEYS = [("any key", "type exploit code"), ("Tab", "ACCESS GRANTED"), ("S-Tab", "INTRUSION ALERT"),
+             ("F1", "trace, then reroute"), ("F2", "matrix rain"), ("F3", "fake download"),
+             ("F4", "next theme"), ("F5", "random events on/off"), ("F6", "hide key hints"),
+             ("F7 F8", "slower / faster"), ("F9", "next map"), ("F10", "melt a corner"),
+             ("F12", "this help"), ("Ctrl-P", "freeze frame"), ("Ctrl-R", "CRT scanlines"),
+             ("Esc Esc", "quit")]
+HELP_TIPS = [("--target NAME", "your own target"), ("--theme synthwave", "neon theme"),
+             ("--no-boot + F6", "for a prank"), ("--crt", "start with scanlines")]
+
+
+def keycap(scr, x, y, key, th, bg=None):
+    """A key drawn as a small tinted cap. Returns the x after it."""
+    return scr.text(x, y, f" {key} ", th["hi"], bg if bg is not None else mix(th["bg"], th["pri"], 0.26))
+
+
+class Help:
+    """F12: every key and option on one card. Any key closes it."""
+
+    def draw(self, scr, th, t, mission):
+        two = scr.w >= 84 and scr.h >= 24
+        w, h = (80, 23) if two else (44, min(scr.h - 2, len(HELP_KEYS) + 4))
+        w, h = min(w, scr.w - 2), min(h, scr.h - 2)
+        x, y = (scr.w - w) // 2, (scr.h - h) // 2
+        scr.fill(x - 1, y - 1, w + 2, h + 2, th["bg"])
+        scr.box(x, y, w, h, th["pri"], "FIELD MANUAL", th["bg"], bg=mix(th["bg"], th["pri"], 0.05),
+                detail=f"hackterm v{__version__}", chip=th["pri"], bcol=th["dim"])
+        cb = mix(th["bg"], th["pri"], 0.26)
+        for k, (key, what) in enumerate(HELP_KEYS[:h - 3]):
+            keycap(scr, x + 2 + 9 - len(key), y + 2 + k, key, th, cb)
+            scr.text(x + 14, y + 2 + k, what, th["txt"])
+        if two:
+            rx = x + 40
+            scr.text(rx, y + 2, "MISSION", th["acc"])
+            scr.text(rx, y + 3, f"OP {mission.codename}", th["hi"])
+            scr.text(rx, y + 4, f"target  {mission.target}", th["txt"], maxw=w - 42)
+            for k, name in enumerate(STAGES):
+                done = k < int(mission.p)
+                cur = k == mission.stage and not mission.done
+                mark, col = ("✓", th["pri"]) if done else ("▸", th["warn"]) if cur else ("·", th["dim"])
+                scr.text(rx + 2, y + 6 + k, f"{mark} {name}", col)
+            scr.text(rx, y + 12, "OPTIONS", th["acc"])
+            for k, (opt, what) in enumerate(HELP_TIPS):
+                scr.text(rx, y + 13 + k * 2, opt, th["hi"])
+                scr.text(rx + 2, y + 14 + k * 2, what, th["dim"])
+        msg = "none of this is real  ::  any key closes"
+        scr.text(x + (w - len(msg)) // 2, y + h - 1, msg[:w - 4], th["dim"])
+
+
+
 # ───────────────────────────────── input ─────────────────────────────────────
 
 SEQ = {"[Z": "BTAB", "OP": "F1", "OQ": "F2", "OR": "F3", "OS": "F4",
-       "[11~": "F1", "[12~": "F2", "[13~": "F3", "[14~": "F4", "[15~": "F5", "[17~": "F6", "[18~": "F7", "[19~": "F8", "[20~": "F9", "[21~": "F10",
+       "[11~": "F1", "[12~": "F2", "[13~": "F3", "[14~": "F4", "[15~": "F5", "[17~": "F6", "[18~": "F7", "[19~": "F8", "[20~": "F9", "[21~": "F10", "[24~": "F12",
        "[1P": "F1", "[1Q": "F2", "[1R": "F3", "[1S": "F4"}
 CSI = re.compile(r"\x1b(\[[0-9;?]*[ -/]*[@-~]|O.)")
 
@@ -1410,6 +1542,10 @@ def parse_keys(s):
             keys.append("TAB")
         elif c == "\x03":
             keys.append("QUIT")
+        elif c == "\x10":
+            keys.append("FREEZE")   # Ctrl-P
+        elif c == "\x12":
+            keys.append("CRT")      # Ctrl-R
         else:
             keys.append("TYPE")
         i += 1
@@ -1467,6 +1603,10 @@ FOOTER_MSGS = ["[*] payload staged in /dev/shm/.x", "[+] session 4 opened (10.13
                "[*] heartbeat from c2.void ok", "[+] privilege: uid=0(root) gid=0(root)",
                "[*] clearing /var/log/auth.log", "[!] IDS signature updated — evading",
                "[*] tor circuit rebuilt", "[+] new vector: CVE-2026-31337"]
+# the footer's key hints, most useful first: what doesn't fit is on the help card (F12)
+FOOTER_KEYS = [("Tab", "grant"), ("S-Tab", "alert"), ("F1", "trace"), ("F2", "matrix"), ("F3", "exfil"),
+               ("F4", "theme"), ("F6", "hints"), ("F9", "map"), ("F10", "melt"), ("F7/F8", "speed"),
+               ("F5", "auto")]
 
 
 def layout(W, H, variant=0, ratios=(0.42, 0.40, 0.66)):
@@ -1558,6 +1698,8 @@ class App:
         return (self.drift_k * 5 + len(title)) % (room + 1)
 
     def resize(self, w, h):
+        self.frozen = None
+        self.crt_map = None
         if self.saver:   # drift room, unless the terminal is too small to spare it
             self.scr.resize(w, h, min(DRIFT_MX, max(0, w - 60)), min(DRIFT_MY, max(0, h - 20)))
         else:
@@ -1581,19 +1723,21 @@ class App:
             scr.ox, scr.oy = ox, oy
             self.glitch_until = max(self.glitch_until, t + 0.08)   # hide the jump in a tear
 
-    def __init__(self, boot=True):
+    def __init__(self, boot=True, target=None):
         self.scr = Screen()
         self.themes = THEMES[:]
         om = omarchy_theme()
         if om:
             self.themes.append(om)
+        self.themes += EXTRA_THEMES
         self.ti = 0
         self.typer = Typer()
         self.globe = Globe()
         self.maps = [self.globe, Topology(), Radar(), TraceMap()]
         self.mi = 0
         self.hex = HexDump()
-        self.crack = Cracker()
+        self.mission = Mission(target)
+        self.crack = Cracker(host=lambda: self.mission.target)
         self.sys = Systems()
         self.rain = Rain()
         self.overlay = None
@@ -1628,6 +1772,18 @@ class App:
         self.saver_themes = {}
         self.map_k = None
         self.next_rain = 0
+        self.help = None       # F12: the help card, open until a key is pressed
+        self.frozen = None     # Ctrl-P: (chars, fg, bg, when) of the frame being held
+        self.crt = False       # Ctrl-R / --crt: scanlines and darker edges
+        self.crt_map = None
+        self.crt_cache = {}
+        self.typed = []        # (time, characters) of recent keypresses, for the typing rate
+
+    def theme_index(self, n):
+        """The position in self.themes of theme n as --theme numbers them (see THEME_NAMES)."""
+        if n <= len(THEMES):
+            return n
+        return len(self.themes) - len(EXTRA_THEMES) + n - len(THEMES) - 1
 
     @property
     def th(self):
@@ -1652,6 +1808,10 @@ class App:
             self.alarm_until = t + 3.0
         elif name == "exfil":
             self.overlay = Exfil(t)
+        elif name == "mission":
+            m = self.mission
+            self.overlay = Banner(t, "MISSION COMPLETE", f"OP {m.codename} :: {m.target} owned", "pri", 3.4)
+            self.flash_until = t + 0.12
         elif name == "matrix":
             self.overlay = None
             self.matrix_until = 0 if self.matrix_until > t else t + self.tm["rain_len"]
@@ -1669,13 +1829,24 @@ class App:
             return
         if k == "QUIT":
             raise SystemExit
+        if self.frozen:          # any key lets go of a frozen frame
+            self.frozen = None
+            self.esc_t = t if k == "ESC" else -99
+            return
+        if self.help:            # any key closes the help card, and does nothing else
+            self.help = None
+            self.esc_t = -99
+            return
         if k == "ESC":
             if t - self.esc_t < 1.0:
                 raise SystemExit
             self.esc_t = t
             return
         if k == "TYPE":
-            self.typer.advance(R.randint(1, self.chars))
+            n = R.randint(1, self.chars)
+            self.typer.advance(n)
+            self.typed = [(kt, c) for kt, c in self.typed if t - kt < 2.0] + [(t, n)]
+            self.mission.boost(Mission.PER_KEY)
             self.last_key = t
             self.activity = min(1.0, self.activity + 0.06)
             self.crack.boost(0.08)
@@ -1708,6 +1879,14 @@ class App:
             self.toast = (t, f"MAP :: {self.maps[self.mi].NAME}")
         elif k == "F10":
             self.start_melt(t)
+        elif k == "F12":
+            self.help = Help()
+        elif k == "FREEZE":
+            self.freeze(t)
+        elif k == "CRT":
+            self.crt = not self.crt
+            self.scr.prev = None
+            self.toast = (t, f"CRT :: {'ON' if self.crt else 'OFF'}")
         elif k in ("F7", "F8"):
             steps = [0.25, 0.4, 0.6, 0.8, 1.0, 1.25, 1.5, 2.0]
             i = min(range(len(steps)), key=lambda j: abs(steps[j] - self.speed))
@@ -1717,6 +1896,8 @@ class App:
 
     # ── update
     def update(self, dt, t):
+        if self.frozen:
+            return
         self.activity = max(0.0, self.activity - dt * 0.25)
         if self.saver:
             self.drift(t)
@@ -1745,6 +1926,14 @@ class App:
             self.rain.update(pdt)
         if self.overlay and not self.overlay.alive(t):
             self.overlay = None
+        if not self.saver:
+            self.mission.update(pdt)
+            if self.crack.just_done:
+                self.mission.boost(0.25)
+            if self.mission.done and not self.overlay and self.matrix_until < t and not self.melt:
+                self.trigger("mission", t)
+                self.mission.new()
+                self.last_popup = t
         quiet = not self.overlay and self.matrix_until < t and t - self.last_popup > 90
         if self.crack.just_done and quiet and R.random() < 0.25:
             self.trigger("grant", t)
@@ -1769,6 +1958,12 @@ class App:
     # ── draw
     def draw(self, t):
         scr, th = self.scr, self.th
+        if self.frozen:
+            ch, fg, bg, t0 = self.frozen
+            scr.ch, scr.fg, scr.bg = ch[:], fg[:], bg[:]
+            if t - t0 < 1.5:   # say so briefly, then get out of the way of the screenshot
+                self.pill(" ◼ FROZEN :: any key resumes ", th)
+            return
         bgc = th["bg"]
         if t < self.flash_until:
             bgc = mix(th["bg"], th["pri"], 0.5)
@@ -1788,13 +1983,75 @@ class App:
             self.draw_main(t)
             if self.overlay:
                 self.overlay.draw(scr, th, t)
+        if self.help and self.phase == "main":
+            self.help.draw(scr, th, t, self.mission)
         if self.toast and t - self.toast[0] < 1.6:
-            s = f" {self.toast[1]} "
-            scr.text(scr.w - len(s) - 2, 1, s, th["bg"], th["pri"])
+            self.pill(f" {self.toast[1]} ", th)
         if self.melt and self.phase == "main":
             self.draw_melt(t)
         if t < self.glitch_until:
             self.glitch()
+        if self.crt:
+            self.crt_fx()
+
+    def pill(self, s, th):
+        """A small message in a solid pill at the top right, over the panel border."""
+        x = self.scr.w - len(s) - 3
+        self.scr.put(x - 1, 1, "▐", th["pri"])
+        self.scr.text(x, 1, s, th["bg"], th["pri"])
+        self.scr.put(x + len(s), 1, "▌", th["pri"])
+
+    def freeze(self, t):
+        """Ctrl-P: hold the current frame, drawn without a glitch or a pill, for a clean screenshot."""
+        if self.phase != "main" or self.scr.w < 60 or self.scr.h < 20:
+            return
+        self.glitch_until = 0
+        self.toast = None
+        self.draw(t)
+        scr = self.scr
+        self.frozen = (scr.ch[:], scr.fg[:], scr.bg[:], t)
+
+    CRT_SCAN = 0.35    # how much darker every other row's background is
+    CRT_GLOW = 0.06    # how much the theme colour lights up the rows between
+    CRT_EDGE = 0.25    # how much darker the corners are
+
+    def crt_fx(self):
+        """Like an old monitor: alternate rows of the background glow and darken, and the
+        corners fall off into the dark."""
+        scr, th = self.scr, self.th
+        W, H = scr.w, scr.h
+        if self.crt_map is None or len(self.crt_map[0]) != W * H:
+            fgk, bgk = [], []
+            for y in range(H):
+                vy = abs(2 * y / max(1, H - 1) - 1)
+                for x in range(W):
+                    vx = abs(2 * x / max(1, W - 1) - 1)
+                    edge = max(0.0, (vx ** 4 + vy ** 4) * 0.9 - 0.1) * self.CRT_EDGE
+                    k = min(9, int(edge * 10 + 0.5))
+                    fgk.append(k // 2)
+                    bgk.append(k * 2 + y % 2)
+            self.crt_map = (fgk, bgk)
+        fgk, bgk = self.crt_map
+        cache = self.crt_cache
+        if len(cache) > 20000:
+            cache.clear()
+        fg, bg, glow = scr.fg, scr.bg, th["pri"]
+        for i in range(W * H):
+            k = fgk[i]
+            if k:
+                c = fg[i]
+                d = cache.get((c, k, 2))
+                if d is None:
+                    d = cache[(c, k, 2)] = mix(c, 0, k / 10)
+                fg[i] = d
+            k = bgk[i]
+            c = bg[i]
+            d = cache.get((c, k, glow))
+            if d is None:
+                odd = k & 1
+                d = mix(c, glow, 0 if odd else self.CRT_GLOW)
+                d = cache[(c, k, glow)] = mix(d, 0, (k >> 1) / 10 + (self.CRT_SCAN if odd else 0))
+            bg[i] = d
 
     def draw_boot(self, t):
         scr, th = self.scr, self.th
@@ -1861,7 +2118,7 @@ class App:
                 bw = big_width(word)
                 x, y = (scr.w - bw) // 2, scr.h // 2 - 3
                 scr.fill(x - 3, y - 2, bw + 6, 9, th["bg"])
-                draw_big(scr, x, y, word, th["hi"], mix(th["bg"], th["pri"], 0.4), glitch=0.03)
+                draw_big(scr, x, y, word, th["pri"], mix(th["bg"], th["pri"], 0.4), glitch=0.03, top=th["hi"])
 
     def draw_main(self, t):
         scr, th = self.scr, self.th
@@ -1871,8 +2128,137 @@ class App:
         tcol = th["hi"] if alarm else th["pri"]
         pbg = th["panel"] if t >= self.flash_until else None
 
-        # header (the screensaver has no tinted bars, and swaps the name and clock with the layout)
-        hb = th["bg"] if self.saver else mix(th["bg"], th["pri"], 0.12)
+        if self.saver:
+            self.draw_saver_header(t, alarm)
+        else:
+            self.draw_header(t, alarm)
+
+        # panels: a tinted title chip, a detail after it and a live reading at the right
+        lay = layout(W, H, *self.layout_args())
+        view = self.maps[self.mi]
+        spin = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(t * 12) % 10]
+        chip = th["alert"] if alarm else mix(th["bg"], th["pri"], 0.8)
+        if self.saver:
+            chip = mix(th["bg"], th["pri"], 0.08)
+        name, _, place = view.title(t).partition(" :: ")
+        cps = sum(n for kt, n in self.typed if t - kt < 2.0) / 2.0
+        found = self.crack.done_t is not None
+        live = "●" if int(t * 2) % 2 else "○"
+        rate = 8.1 + math.sin(t * 1.3) * 0.4
+        panels = (
+            ("map", name, place, (f"{live} LIVE", th["pri"]), view, 1, 2),
+            ("mem", "MEMORY", f"{self.mission.target} /proc/1/mem", ("rw-p", th["dim"]), self.hex, 2, 4),
+            ("term", "TERMINAL", f"root@ghost {spin}",
+             (f"{max(1, round(cps))} chars/s" if cps else "auto", th["acc"] if cps else th["dim"]), self.typer, 1, 3),
+            ("crack", "PASSWORD CRACKER", "GPU x8",
+             ("FOUND" if found else f"{rate:.2f} GH/s", th["hi"] if found else th["acc"]), self.crack, 2, 4),
+            ("sys", "SYSTEMS", "", (f"LOAD {int(self.sys.load * 100)}%", th["acc"]), self.sys, 2, 4),
+        )
+        glow = max(0.0, 1 - (t - self.last_key) / 0.8)
+        for key, title, detail, badge, part, pad, shrink in panels:
+            x, y, w, h = lay[key]
+            col = bcol
+            if not alarm and key == "term" and glow:       # the terminal lights up while you type
+                col = mix(bcol, th["acc"], 0.9 * glow)
+            if not alarm and key == "crack" and found:    # and the cracker when it gets in
+                col = mix(bcol, th["hi"], 0.6 if int(t * 6) % 2 else 0.2)
+            full = f"{title} :: {detail}" if detail else title
+            if self.saver:   # as before: plain titles that move along the border, no live readings
+                scr.box(x, y, w, h, col, full, tcol, bg=pbg, toff=self.title_off(w, full), chip=chip)
+            else:
+                scr.box(x, y, w, h, col, title, th["bg"], bg=pbg, detail=detail, badge=badge,
+                        bcol=th["dim"], chip=chip)
+            part.draw(scr, x + pad, y + 1, w - shrink, h - 2, th, t)
+
+        # footer: key caps, or the activity log when hints are hidden
+        fb = th["bg"] if self.saver else mix(th["bg"], th["pri"], 0.07)
+        scr.fill(0, H - 1, W, 1, fb)
+        show_hints = self.hints and (self.hint_until is None or t < self.hint_until)
+        if show_hints:
+            cap = mix(th["bg"], th["pri"], 0.24)
+            ends = [("F12", "help"), ("Esc Esc", "quit")]
+            stop = W - sum(len(k) + len(w) + 5 for k, w in ends)
+            cx = 1
+            for key, what in FOOTER_KEYS:
+                if cx + len(key) + len(what) + 5 > stop:
+                    break
+                cx = keycap(scr, cx, H - 1, key, th, cap)
+                cx = scr.text(cx + 1, H - 1, what, th["dim"], fb) + 2
+            cx = stop
+            for key, what in ends:
+                cx = keycap(scr, cx, H - 1, key, th, mix(th["bg"], th["pri"], 0.45))
+                cx = scr.text(cx + 1, H - 1, what, th["txt"], fb) + 2
+        else:
+            k = int(t / 2.5)
+            cx = 1
+            for i in range(4):
+                msg = FOOTER_MSGS[(k + i) % len(FOOTER_MSGS)]
+                tag, rest = msg[:3], msg[3:]
+                tc = {"[+]": th["pri"], "[!]": th["warn"]}.get(tag, th["acc"])
+                cx = scr.text(cx, H - 1, tag, tc if i == 0 else th["dim"], fb, maxw=W - 1 - cx)
+                cx = scr.text(cx, H - 1, rest, th["txt"] if i == 0 else th["faint"], fb, maxw=W - 1 - cx) + 3
+
+    def draw_header(self, t, alarm):
+        """Logo, the mission and its stages, the link and the clock."""
+        scr, th = self.scr, self.th
+        W = scr.w
+        hb = mix(th["bg"], th["pri"], 0.1)
+        scr.fill(0, 0, W, 1, hb)
+        scr.put(0, 0, "▐", th["alert"] if alarm else th["pri"], hb)
+        cx = scr.text(1, 0, " HACKTERM ", th["bg"], th["alert"] if alarm else th["pri"])
+        scr.put(cx, 0, "▌", th["alert"] if alarm else th["pri"], hb)
+        left = scr.text(cx + 2, 0, f"v{__version__}", th["dim"], hb) + 3
+        clock = time.strftime("%Y-%m-%d %H:%M:%S")
+        right = W - len(clock) - 1
+        scr.text(right, 0, clock, th["hi"], hb)
+        dot = "●" if int(t * 2) % 2 else "○"
+        link = f"{dot} 7 HOPS"
+        if right - left > 80:
+            right -= len(link) + 4
+            scr.text(right + 1, 0, link, th["pri"], hb)
+            scr.text(right + len(link) + 2, 0, "│", th["faint"], hb)
+        room = right - left - 2
+        if alarm or t < self.alarm_until:
+            mid = "!! INTRUSION COUNTERMEASURES ACTIVE !!"
+            if len(mid) <= room:
+                scr.text(left + (room - len(mid)) // 2, 0, mid, th["alert"] if int(t * 6) % 2 else th["hi"], hb)
+            return
+        m = self.mission
+        target = m.target if len(m.target) <= 24 else m.target[:23] + "…"
+        op = [(f"OP {m.codename}", th["acc"]), (" ▸ ", th["dim"]), (target, th["hi"])]
+        stages = []
+        for k, name in enumerate(STAGES):
+            if k:
+                stages.append((" ━ ", th["pri"] if k <= int(m.p) else th["dim"]))
+            if k < int(m.p) or m.done:
+                stages.append((name, th["pri"]))
+            elif k == m.stage:
+                f = int(len(name) * (m.p - k))
+                stages.append((name[:f], th["warn"]))
+                stages.append((name[f:], mix(th["dim"], th["warn"], 0.35)))
+            else:
+                stages.append((name, th["dim"]))
+        if m.done:
+            stages.append(("  ✓", th["hi"]))
+        bar = int(10 * m.p / len(STAGES))
+        compact = [(STAGES[m.stage] + " ", th["warn"]), ("━" * bar, th["pri"]), ("━" * (10 - bar), th["faint"]),
+                   (f" {m.stage + 1}/{len(STAGES)}", th["dim"])]
+
+        def width(parts):
+            return sum(len(p) for p, _ in parts)
+        for parts in (op + [("   ", None)] + stages, stages, op + [("  ", None)] + compact, compact):
+            if width(parts) <= room:
+                cx = left + (room - width(parts)) // 2
+                for text, col in parts:
+                    cx = scr.text(cx, 0, text, col or hb, hb)
+                break
+
+    def draw_saver_header(self, t, alarm):
+        """The screensaver's header, unchanged: no tinted bar, and the name and clock swap sides
+        with the layout."""
+        scr, th = self.scr, self.th
+        W = scr.w
+        hb = th["bg"]
         scr.fill(0, 0, W, 1, hb)
         swap = self.layout_args()[0] & 1
         name_w = len(f"▓▒░ HACKTERM v{__version__} ░▒▓")
@@ -1891,35 +2277,6 @@ class App:
         if len(mid) + cx + len(clock) + 6 < W:
             scr.text((W - len(mid)) // 2, 0, mid, mcol, hb)
         scr.text(1 if swap else W - len(clock) - 1, 0, clock, th["hi"], hb)
-
-        # panels
-        lay = layout(W, H, *self.layout_args())
-        view = self.maps[self.mi]
-        spin = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(t * 12) % 10]
-        panels = (
-            ("map", view.title(t), view, 1, 2),
-            ("mem", "MEMORY :: 10.13.37.42 /proc/1/mem", self.hex, 2, 4),
-            ("term", f"TERMINAL :: root@ghost {spin}", self.typer, 1, 3),
-            ("crack", "PASSWORD CRACKER :: GPU x8", self.crack, 2, 4),
-            ("sys", "SYSTEMS", self.sys, 2, 4),
-        )
-        for key, title, part, pad, shrink in panels:
-            x, y, w, h = lay[key]
-            scr.box(x, y, w, h, bcol, title, tcol, bg=pbg, toff=self.title_off(w, title))
-            part.draw(scr, x + pad, y + 1, w - shrink, h - 2, th, t)
-
-        # footer
-        fb = th["bg"] if self.saver else mix(th["bg"], th["pri"], 0.08)
-        scr.fill(0, H - 1, W, 1, fb)
-        show_hints = self.hints and (self.hint_until is None or t < self.hint_until)
-        if show_hints:
-            s = " TAB grant  S-TAB alert  F1 trace  F2 matrix  F3 exfil  F4 theme  F5 auto  F6 hints  F7/F8 speed  F9 map  F10 melt  ESC×2 quit"
-            scr.text(0, H - 1, s, th["dim"], fb, maxw=W)
-        else:
-            k = int(t / 2.5)
-            msgs = [FOOTER_MSGS[(k + i) % len(FOOTER_MSGS)] for i in range(4)]
-            scr.text(1, H - 1, "   ".join(msgs), th["dim"], fb, maxw=W - 2)
-            scr.text(1, H - 1, msgs[0], th["txt"], fb, maxw=W - 2)
 
     def glitch(self):
         scr = self.scr
@@ -2047,20 +2404,40 @@ def _bounded(conv, lo, hi):
     return check
 
 
+def _theme(text):
+    """argparse type: a theme number 0-4, or a theme's name. Returns the number (see THEME_NAMES)."""
+    name = text.strip().lower().replace(" ", "").replace("-", "")
+    if name in THEME_NAMES:
+        return THEME_NAMES.index(name)
+    return _bounded(int, 0, len(THEMES))(text)
+
+
+def _target(text):
+    """argparse type: a target name that's safe to print and fits in the header."""
+    if not text or len(text) > 32 or not all(" " <= c <= "~" for c in text) or not text.strip():
+        raise argparse.ArgumentTypeError("must be 1 to 32 letters, digits, spaces or punctuation")
+    return text.strip()
+
+
 def parse_args(argv=None):
     p = argparse.ArgumentParser(prog="hackterm", description=__doc__,
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--version", action="version", version=f"hackterm {__version__}",
                    help="print the version and exit")
     p.add_argument("--no-boot", action="store_true", help="skip the boot sequence")
-    p.add_argument("--theme", type=_bounded(int, 0, len(THEMES)), metavar="N",
-                   help="start on theme N: 0 phosphor, 1 amber, 2 cyber, 3 red team, 4 Omarchy (if you use it)")
+    p.add_argument("--theme", type=_theme, metavar="N",
+                   help="start on theme N: 0 phosphor, 1 amber, 2 cyber, 3 red team, 4 Omarchy (if you use it); "
+                        "or by name: " + ", ".join(THEME_NAMES))
     p.add_argument("--map", type=_bounded(int, 0, 3), metavar="N",
                    help="start on map N: 0 globe, 1 network, 2 radar, 3 traceroute")
     p.add_argument("--speed", type=_bounded(float, 0.25, 2.0), metavar="X",
                    help="panel animation speed, 0.25-2 (default 0.6)")
     p.add_argument("--chars", type=_bounded(int, 1, 20), metavar="N",
                    help="most characters typed per keypress, 1-20 (default 2)")
+    p.add_argument("--target", type=_target, metavar="NAME",
+                   help="the target of every mission, shown on screen (up to 32 letters, digits and "
+                        "punctuation)")
+    p.add_argument("--crt", action="store_true", help="start with CRT scanlines on (Ctrl-R toggles them)")
     saver = p.add_mutually_exclusive_group()
     saver.add_argument("--screensaver", action="store_true",
                        help="run by itself, made to reduce burn-in risk; any key quits")
@@ -2077,11 +2454,12 @@ def main(argv=None):
     if not sys.stdin.isatty():
         print("hackterm needs an interactive terminal", file=sys.stderr)
         sys.exit(1)
-    app = App(boot=not args.no_boot)
+    app = App(boot=not args.no_boot, target=args.target)
     if args.screensaver or args.screensavepreview:
         app.start_saver(preview=args.screensavepreview)
     if args.theme is not None:
-        app.ti = args.theme
+        app.ti = app.theme_index(args.theme)
+    app.crt = args.crt
     if args.map is not None:
         app.mi = args.map
     if args.speed is not None:

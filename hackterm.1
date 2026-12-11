@@ -14,6 +14,9 @@ hackterm \- a fake hacking screen for your terminal, like the ones in movies
 .IR X ]
 .RB [ \-\-chars
 .IR N ]
+.RB [ \-\-target
+.IR NAME ]
+.RB [ \-\-crt ]
 .RB [ \-\-screensaver " | " \-\-screensavepreview ]
 .br
 .B hackterm
@@ -46,6 +49,9 @@ Start on theme
 .IR N :
 0 phosphor (green), 1 amber, 2 cyber, 3 red team.
 Theme 4 follows your current Omarchy theme, and is only there if you use Omarchy.
+.I N
+can also be a theme's name:
+phosphor, amber, cyber, redteam, omarchy, synthwave (neon pink and cyan) or ghost (silver on black).
 .TP
 .BI \-\-map " N"
 Start on map
@@ -59,6 +65,17 @@ The default is 0.6.
 .BI \-\-chars " N"
 The most characters typed per keypress, from 1 to 20.
 The default is 2.
+.TP
+.BI \-\-target " NAME"
+Make
+.I NAME
+the target of every mission, so it shows in the header, the memory dump and the password cracker.
+Up to 32 letters, digits, spaces or punctuation.
+.TP
+.B \-\-crt
+Start with CRT scanlines on.
+.B Ctrl\-R
+turns them on and off.
 .TP
 .B \-\-screensaver
 Run by itself until a key is pressed.
@@ -112,8 +129,24 @@ Next map: globe, network, radar, traceroute.
 .B F10
 Melt a corner of the screen.
 .TP
+.B F12
+Show every key and option on one card.
+Any key closes it.
+.TP
+.B Ctrl\-P
+Freeze the frame, so you can take a clean screenshot.
+Any key carries on.
+.TP
+.B Ctrl\-R
+CRT scanlines on or off.
+.TP
 .BR "Esc Esc" " or " Ctrl\-C
 Quit.
+.SH MISSIONS
+The header follows a made-up operation against a made-up target through five stages:
+recon, breach, escalate, exfil and cover.
+Typing moves it along, and so does every password the cracker finds.
+When the last stage is done, MISSION COMPLETE flashes up and a new mission starts.
 .SH SCREENSAVER
 With
 .BR \-\-screensaver ,
@@ -163,6 +196,14 @@ If it is too busy, type one character at a time:
 .RS
 .EX
 hackterm \-\-chars 1
+.EE
+.RE
+.PP
+Run a mission against your own target, in neon, with scanlines:
+.PP
+.RS
+.EX
+hackterm \-\-target "Megacorp HQ" \-\-theme synthwave \-\-crt
 .EE
 .RE
 .PP

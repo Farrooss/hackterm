@@ -1,5 +1,29 @@
 # Changelog
 
+## [Unreleased] — The Facelift
+
+### Changed
+
+- A new look: rounded panels with their names in solid tabs, a live reading at the right of each
+  panel (typing speed, cracking rate, load), thin smooth progress bars, section rules in SYSTEMS,
+  tinted port-scan states, and big banners that fade from bright to the theme colour.
+- The header shows the HACKTERM logo, the current mission and its stages, the link and the clock.
+- The footer shows the keys as key caps, with help and quit always at the right.
+- The terminal panel lights up while you type, and the cracker's panel flashes when it finds the password.
+- The cracker's progress no longer reads 100.1% when it finds a password.
+- The screensaver keeps its header and its moving titles, and gets the rounded panels.
+
+### Added
+
+- Missions: the header follows an operation through recon, breach, escalate, exfil and cover.
+  Typing and cracked passwords move it along, and it ends with MISSION COMPLETE.
+- `--target NAME` makes NAME the target of every mission.
+- `F12` opens a help card with every key, the mission's progress and the main options.
+- `Ctrl-P` freezes the frame for a clean screenshot. Any key carries on.
+- `Ctrl-R` and `--crt` turn on CRT scanlines and darker corners.
+- Two themes, synthwave and ghost, chosen by name (`--theme synthwave`) or with `F4`.
+  `--theme` now takes any theme's name; the numbers 0 to 4 mean what they did.
+
 ## [0.0.6] - 2026-12-01
 
 hackterm now tells you when you get an option wrong, and it has a man page.

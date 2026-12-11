@@ -30,8 +30,9 @@ screensaver.
 - **A map panel** you can switch with `F9`: a globe with connection arcs, a network you hop through, a radar sweep, or a traceroute across the world.
 - **A memory dump** that sometimes shows passwords and keys, and **a cracker** that guesses a password one character at a time.
 - **Events** like ACCESS GRANTED, INTRUSION ALERT, a trace countdown, a fake download and matrix rain.
+- **A mission** in the header: a made-up operation against a made-up target (or yours, with `--target`) that goes through recon, breach, escalate, exfil and cover as you type, and ends with MISSION COMPLETE.
 - **Small touches:** a boot sequence that ends with a padlock opening, screen-tear glitches, and once in a while a corner of the screen melts.
-- **Five themes:** green, amber, cyber, red team, and your [Omarchy](https://omarchy.org) theme if you use it.
+- **Seven themes:** green, amber, cyber, red team, synthwave, ghost, and your [Omarchy](https://omarchy.org) theme if you use it. `Ctrl-R` adds CRT scanlines to any of them.
 
 ![The four map panels: globe, network, radar and traceroute](assets/maps.png)
 
@@ -75,6 +76,9 @@ You can check your download against the `SHA256SUMS` file in each release.
 | `F7` / `F8` | slower / faster panels |
 | `F9` | next map |
 | `F10` | melt a corner of the screen |
+| `F12` | help: every key and option on one card |
+| `Ctrl-P` | freeze the frame, for a clean screenshot (any key carries on) |
+| `Ctrl-R` | CRT scanlines on or off |
 | `Esc Esc` or `Ctrl-C` | quit |
 
 **For a prank:** run `hackterm --no-boot`, press `F6` to hide the hints, and start typing.
@@ -84,15 +88,18 @@ You can check your download against the `SHA256SUMS` file in each release.
 | Option | What it does |
 |---|---|
 | `--no-boot` | skip the boot sequence |
-| `--theme N` | start on a theme: 0 green, 1 amber, 2 cyber, 3 red team, 4 Omarchy |
+| `--theme N` | start on a theme: 0 green, 1 amber, 2 cyber, 3 red team, 4 Omarchy, or by name: `phosphor`, `amber`, `cyber`, `redteam`, `omarchy`, `synthwave`, `ghost` |
 | `--map N` | start on a map: 0 globe, 1 network, 2 radar, 3 traceroute |
 | `--speed X` | panel speed, 0.25 to 2 (default 0.6) |
 | `--chars N` | characters typed per keypress, 1 to 20 (default 2) |
+| `--target NAME` | the target of every mission, shown in the header, the memory dump and the cracker (up to 32 characters) |
+| `--crt` | start with CRT scanlines on |
 | `--screensaver` | run by itself until a key is pressed |
 | `--screensavepreview` | the screensaver sped up, so you see everything it does in about a minute |
 | `--version` | print the version |
 
-For example, `hackterm --no-boot --theme 1 --map 2 --speed 0.4` starts on a slow amber radar.
+For example, `hackterm --no-boot --theme 1 --map 2 --speed 0.4` starts on a slow amber radar, and
+`hackterm --target "Megacorp HQ" --theme synthwave --crt` hacks Megacorp in neon.
 
 ## Screensaver
 

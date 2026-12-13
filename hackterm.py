@@ -23,7 +23,7 @@ import termios
 import time
 import tty
 
-__version__ = "0.0.6"
+__version__ = "0.0.7"
 FPS = 30
 R = random.Random()
 

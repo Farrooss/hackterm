@@ -23,6 +23,7 @@ import termios
 import threading
 import time
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -49,6 +50,9 @@ SCENES = {
     "main-80x24": ((80, 24), 12.0, KEYS, {"boot": False}),
     "amber-radar": ((120, 40), 8.0, ["TYPE"] * 10, {"boot": False, "ti": 1, "mi": 2}),
     "too-small-40x10": ((40, 10), 2.0, [], {"boot": False}),
+    # help card, freeze frame, CRT, a named theme (4 is synthwave when there's no Omarchy) and --target
+    "extras-120x40": ((120, 40), 9.0, ["TYPE"] * 8 + ["F12", "F12", "TYPE", "FREEZE", "TYPE", "TYPE", "CRT"],
+                      {"boot": False, "ti": 4, "target": "megacorp"}),
     "saver-160x45": ((160, 45), 60.0, [], {"saver": True}),
     "saverpreview-120x40": ((120, 40), 70.0, [], {"saver": "preview"}),
 }
@@ -71,7 +75,8 @@ def run_scene(size, seconds, keys, setup, seed=1, every=0.1):
 def _run_scene(size, seconds, keys, setup, seed, every):
     hk.R.seed(seed)
     CLOCK["t"] = 0.0
-    app = hk.App(boot=setup.get("boot", True))
+    app = hk.App(boot=setup.get("boot", True), target=setup.get("target"))
+    app.crt = setup.get("crt", False)
     if setup.get("saver"):
         app.start_saver(preview=setup["saver"] == "preview")
     app.ti = setup.get("ti", app.ti)
@@ -140,6 +145,138 @@ class Keys(unittest.TestCase):
         self.assertEqual(hk.parse_keys("ab\t\x1b[Z\x1bOP\x1b[21~\x03"),
                          ["TYPE", "TYPE", "TAB", "BTAB", "F1", "F10", "QUIT"])
         self.assertEqual(hk.parse_keys("\x1b"), ["ESC"])
+        self.assertEqual(hk.parse_keys("\x1b[24~\x10\x12x"), ["F12", "FREEZE", "CRT", "TYPE"])
+        self.assertEqual(hk.parse_keys("\x06"), ["ZH"])
+
+
+class Features(unittest.TestCase):
+    def app(self, **kw):
+        hk.R.seed(3)
+        app = hk.App(boot=False, **kw)
+        app.resize(120, 40)
+        return app
+
+    def test_help_card_opens_and_any_key_closes_it(self):
+        app = self.app()
+        app.on_key("F12", 1.0)
+        self.assertIsNotNone(app.help)
+        app.update(0.1, 1.1)
+        app.draw(1.1)
+        self.assertIn("FIELD MANUAL", "".join(app.scr.ch))
+        pos = app.typer.pos
+        app.on_key("TYPE", 1.2)            # closes the card, types nothing
+        self.assertIsNone(app.help)
+        self.assertEqual(app.typer.pos, pos)
+        app.on_key("F12", 1.3)
+        app.on_key("ESC", 1.4)             # Esc closes it and doesn't count towards Esc Esc
+        app.on_key("ESC", 1.5)
+        with self.assertRaises(SystemExit):
+            app.on_key("ESC", 1.6)
+
+    def test_ctrl_f_glitches_into_chinese_for_a_second(self):
+        app = self.app()
+        for k in range(30):
+            app.on_key("TYPE", k / 10)
+            app.update(0.1, k / 10)
+        pos = app.typer.pos
+        app.on_key("ZH", 3.0)
+        self.assertEqual(app.typer.pos, pos)          # Ctrl-F types nothing
+        for t, chinese in ((3.05, True), (3.5, True), (3.95, True), (4.1, False)):
+            app.update(0.05, t)
+            app.draw(t)
+            text = "".join(app.scr.ch)
+            self.assertEqual("" in app.scr.ch, chinese, t)   # tearing in, held, tearing back, gone
+            if t == 3.5:
+                self.assertIn("终端", text)
+                self.assertIn("密码破解", text)
+            self.assertIn("#include", text)            # the code stays as it is
+            ch, w = app.scr.ch, app.scr.w
+            for i, c in enumerate(ch):                 # every double-width character has its right half
+                if hk.WIDE_CH.match(c):
+                    self.assertEqual(ch[i + 1] if i % w < w - 1 else None, "", (t, i, c))
+                if c == "":
+                    self.assertTrue(i % w and hk.WIDE_CH.match(ch[i - 1]), (t, i))
+
+    def test_wide_characters_render_to_the_terminal_width(self):
+        app = self.app()
+        app.on_key("ZH", 1.0)
+        app.update(0.1, 1.5)
+        app.draw(1.5)
+        sent = []
+
+        def write(fd, data):
+            sent.append(data)
+            return len(data)
+        with unittest.mock.patch.object(hk.os, "write", write), \
+                unittest.mock.patch.object(hk.sys.stdout, "fileno", lambda: 1):
+            app.scr.render()
+        out = b"".join(sent).decode()
+        rows = {}
+        for m in re.finditer(r"\x1b\[(\d+);(\d+)H((?:\x1b\[[0-9;]*m|[^\x1b])*)", out):
+            y, x = int(m.group(1)), int(m.group(2))
+            text = re.sub(r"\x1b\[[0-9;]*m", "", m.group(3))
+            width = sum(2 if hk.WIDE_CH.match(c) else 1 for c in text)
+            rows[y] = max(rows.get(y, 0), x - 1 + width)
+        self.assertEqual(set(rows.values()), {120})
+
+    def test_chinese_glitch_is_a_random_event_and_in_the_screensaver(self):
+        app = self.app()
+        app.start_saver(preview=True)
+        t = 0.0
+        while app.zh_at < 0 and t < 60:
+            app.update(0.1, t)
+            t = round(t + 0.1, 6)
+        self.assertGreater(app.zh_at, 0)
+        app = self.app()
+        hk.R.seed(1)
+        seen = set()
+        for k in range(400):                       # the random events now include it
+            app.next_event = app.last_popup = -999
+            app.overlay = None
+            app.zh_at = -99
+            app.update(0.1, 1000.0 + k * 200)
+            seen.add("zh" if app.zh_at > 0 else type(app.overlay).__name__)
+        self.assertIn("zh", seen)
+
+    def test_freeze_holds_the_frame(self):
+        app = self.app()
+        for k in range(10):
+            app.update(0.1, k / 10)
+            app.draw(k / 10)
+        app.on_key("FREEZE", 1.0)
+        held = list(app.frozen[0])
+        for k in range(20):
+            app.update(0.1, 1.0 + k / 10)
+            app.draw(1.0 + k / 10)
+        self.assertEqual(app.scr.ch, held, "the frame moved while frozen")
+        app.on_key("TYPE", 3.0)
+        self.assertIsNone(app.frozen)
+        app.on_key("FREEZE", 3.1)
+        app.resize(100, 30)                # a resize lets go too
+        self.assertIsNone(app.frozen)
+
+    def test_mission_completes_and_starts_again(self):
+        app = self.app(target="megacorp")
+        self.assertEqual(app.mission.target, "megacorp")
+        self.assertTrue(app.crack.target.endswith("@megacorp"))
+        app.mission.p = len(hk.STAGES) - 0.001
+        for _ in range(5):
+            app.on_key("TYPE", 1.0)
+        app.update(0.1, 1.0)
+        self.assertEqual(app.overlay.big, "MISSION COMPLETE")
+        self.assertIn("megacorp", app.overlay.sub)
+        self.assertEqual((app.mission.n, app.mission.p, app.mission.target), (2, 0.0, "megacorp"))
+
+    def test_named_themes(self):
+        app = self.app()
+        self.assertEqual(app.themes[app.theme_index(hk.THEME_NAMES.index("synthwave"))]["name"], "SYNTHWAVE")
+        self.assertEqual(app.themes[app.theme_index(hk.THEME_NAMES.index("ghost"))]["name"], "GHOST")
+        self.assertEqual(app.themes[app.theme_index(1)]["name"], "AMBER")
+
+    def test_crt_draws_at_every_size(self):
+        for size in [(60, 20), (80, 24), (200, 60)]:
+            with self.subTest(size=size):
+                run_scene(size, 1.0, ["TYPE"], {"boot": False, "crt": True})
 
 
 class Cli(unittest.TestCase):
@@ -165,7 +302,8 @@ class Cli(unittest.TestCase):
     def test_bad_options_are_errors(self):
         for args in (["--bogus"], ["--sped", "1"], ["--speed"], ["--speed", "abc"], ["--speed", "3"],
                      ["--speed", "0.1"], ["--chars", "0"], ["--chars", "21"], ["--chars", "1.5"],
-                     ["--map", "4"], ["--map", "-1"], ["--theme", "5"], ["--theme", "x"],
+                     ["--map", "4"], ["--map", "-1"], ["--theme", "5"], ["--theme", "x"], ["--theme", "nope"],
+                     ["--target", ""], ["--target", " "], ["--target", "x" * 33], ["--target", "a\x1bb"],
                      ["--screensaver", "--screensavepreview"], ["extra"]):
             with self.subTest(args=args):
                 r = self.run_cli(*args)
@@ -181,6 +319,10 @@ class Cli(unittest.TestCase):
         self.assertEqual((a.speed, a.chars, a.screensavepreview, a.screensaver), (2.0, 1, True, False))
         a = hk.parse_args([])
         self.assertEqual((a.no_boot, a.theme, a.map, a.speed, a.chars, a.screensaver), (False,) + (None,) * 4 + (False,))
+        self.assertEqual((a.target, a.crt), (None, False))
+        a = hk.parse_args(["--theme", "synthwave", "--target", "Megacorp HQ", "--crt"])
+        self.assertEqual((a.theme, a.target, a.crt), (5, "Megacorp HQ", True))
+        self.assertEqual(hk.parse_args(["--theme", "Red-Team"]).theme, 3)
 
     def test_omarchy_theme_needs_omarchy(self):
         orig = hk.omarchy_theme

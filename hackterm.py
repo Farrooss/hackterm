@@ -1319,9 +1319,56 @@ RED_STAR = [      # a five-pointed star, drawn in half blocks
 ]
 
 
-def draw_red_alert(scr, th, p):
+def _in_star(px, py, cx, cy, r, turn=0.0):
+    """Whether (px, py) is inside a five-pointed star of radius r at (cx, cy), one point up."""
+    a = math.atan2(px - cx, py - cy) - turn       # 0 straight up
+    d = math.hypot(px - cx, py - cy)
+    k = (a / (2 * math.pi / 5)) % 1.0             # 0 at a point, 0.5 between two
+    reach = r * (1 - 0.62 * (1 - abs(1 - 2 * k)))  # straight edges, near enough
+    return d <= reach
+
+
+class Emblem:
+    """Ctrl-E's map panel: a red star in a slowly turning gold cog wheel, drawn in half blocks."""
+
+    def pixel(self, u, v, t, gold, red):
+        """The colour at (u, v), with u and v running -1 to 1 and v up; None for none."""
+        r = math.hypot(u, v)
+        tooth = math.cos((math.atan2(v, u) + t * 0.6) * 12) > 0.2
+        if 0.68 <= r <= 0.86 or (0.86 < r <= 1.0 and tooth):
+            return gold
+        if _in_star(u, v, 0, 0, 0.6):
+            return red if _in_star(u, v, 0, 0, 0.48) else gold
+        return None
+
+    def draw(self, scr, x0, y0, w, h, th, t):
+        gold, red = th["acc"], th["pri"]
+        size = min(w, 2 * h) / 2 * 0.95                 # half blocks: two pixels a cell, about square
+        cx, cy = x0 + w / 2, y0 * 2 + h
+        for yy in range(h):
+            for xx in range(w):
+                i = (y0 + yy) * scr.w + x0 + xx
+                if not (0 <= i < len(scr.bg)):
+                    continue
+                cols = []
+                for half in (0, 1):
+                    u = (x0 + xx + 0.5 - cx) / size
+                    v = -((y0 + yy) * 2 + half + 0.5 - cy) / size
+                    cols.append(self.pixel(u, v, t, gold, red) if abs(u) <= 1.05 and abs(v) <= 1.05 else None)
+                top, bot = cols
+                if top is None and bot is None:
+                    continue
+                if top is not None and bot is not None:
+                    scr.put(x0 + xx, y0 + yy, "▀", top, bot)
+                elif top is not None:
+                    scr.put(x0 + xx, y0 + yy, "▀", top)
+                else:
+                    scr.put(x0 + xx, y0 + yy, "▄", bot)
+
+
+def draw_red_alert(scr, th, p, below=0):
     """Ctrl-E's card, p seconds in: stars, a big ТРЕВОГА (alarm) and a call to all posts,
-    between hazard stripes."""
+    between hazard stripes. It sits below row below where it fits, to keep the emblem in view."""
     word = "ТРЕВОГА"
     bw = big_width(word)
     star_w = len(RED_STAR[0])
@@ -1330,7 +1377,7 @@ def draw_red_alert(scr, th, p):
     h = 13
     if w > scr.w - 2 or h > scr.h - 2:
         return
-    x, y = (scr.w - w) // 2, (scr.h - h) // 2
+    x, y = (scr.w - w) // 2, max((scr.h - h) // 2, min(below, scr.h - h - 2))
     gold, red = th["acc"], th["pri"]
     inner = mix(th["bg"], red, 0.1)
     scr.fill(x - 1, y - 1, w + 2, h + 2, th["bg"])
@@ -1951,6 +1998,7 @@ class App:
         self.red_at = -99      # Ctrl-E: when the Soviet red alert started
         self.red_on = False    # while a red alert frame is being drawn
         self.red_flash = False
+        self.emblem = Emblem()  # what the map panel shows during it
 
     def theme_index(self, n):
         """The position in self.themes of theme n as --theme numbers them (see THEME_NAMES)."""
@@ -2195,7 +2243,8 @@ class App:
         try:
             if self.draw_frame(t):
                 if self.phase == "main":
-                    draw_red_alert(scr, self.th, p)
+                    mx, my, mw, mh = layout(scr.w, scr.h, *self.layout_args())["map"]
+                    draw_red_alert(scr, self.th, p, my + mh)
                 if tear:
                     self.tear(en, t)
                 if p < 0.3 or R.random() < 0.2:   # tears, but the card stays readable
@@ -2401,12 +2450,12 @@ class App:
 
         # panels: a tinted title chip, a detail after it and a live reading at the right
         lay = layout(W, H, *self.layout_args())
-        view = self.maps[self.mi]
+        view = self.emblem if self.red_on else self.maps[self.mi]
         spin = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(t * 12) % 10]
         chip = th["alert"] if alarm else mix(th["bg"], th["pri"], 0.8)
         if self.saver:
             chip = mix(th["bg"], th["pri"], 0.08)
-        name, _, place = view.title(t).partition(" :: ")
+        name, _, place = ("ШТАБ :: КРАСНАЯ ЗВЕЗДА" if self.red_on else view.title(t)).partition(" :: ")
         cps = sum(n for kt, n in self.typed if t - kt < 2.0) / 2.0
         found = self.crack.done_t is not None
         live = "●" if int(t * 2) % 2 else "○"

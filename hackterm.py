@@ -9,6 +9,7 @@ F9 cycle map panel (globe, network, radar, traceroute)
 F10 melt a corner of the screen     F12 help card
 Ctrl-P freeze the frame (for screenshots)     Ctrl-R CRT scanlines
 Ctrl-F glitch into Chinese for a second (also happens on its own now and then)
+Ctrl-E Soviet red alert: two seconds of sirens, red stars and Cyrillic
 Esc Esc / Ctrl-C -> quit      (--screensaver: any key quits)
 """
 import argparse
@@ -88,6 +89,13 @@ EXTRA_THEMES = [
     mk_theme("GHOST", rgb(215, 230, 240), rgb(110, 210, 255), rgb(255, 255, 255),
              rgb(255, 205, 90), rgb(255, 80, 90), rgb(6, 8, 11), rgb(160, 175, 190)),
 ]
+# Ctrl-E: the screen goes to a Soviet red alert for two seconds. Two shades of it, swapped to
+# flash like a siren.
+SOVIET = mk_theme("SOVIET", rgb(235, 25, 30), rgb(255, 200, 40), rgb(255, 238, 205),
+                  rgb(255, 170, 0), rgb(255, 210, 60), rgb(20, 0, 0), rgb(240, 130, 105))
+SOVIET_FLASH = mk_theme("SOVIET", rgb(255, 45, 40), rgb(255, 215, 70), rgb(255, 245, 225),
+                        rgb(255, 185, 20), rgb(255, 225, 90), rgb(70, 0, 2), rgb(255, 160, 130))
+
 THEME_NAMES = ["phosphor", "amber", "cyber", "redteam", "omarchy", "synthwave", "ghost"]
 
 
@@ -140,14 +148,15 @@ class Screen:
         self.w = self.h = self.tw = self.tht = 0
         self.mx = self.my = self.ox = self.oy = 0
         self.pad = 0
-        self.lang = None   # a ZH-style dict while the screen glitches into another language
+        self.lang = None   # ZH or RU while the screen glitches into another language
         self.wide = False  # whether this frame holds double-width characters
 
     def tr(self, s):
         """s in the current glitch language: known words swapped, everything else as it is."""
         if not self.lang:
             return s
-        return ZH_WORDS.sub(lambda m: ZH[m.group(1)], s)
+        words = ZH_WORDS if self.lang is ZH else RU_WORDS
+        return words.sub(lambda m: self.lang[m.group(1)], s)
 
     def cells(self, s):
         """How many terminal cells s takes once translated: Chinese characters take two."""
@@ -368,6 +377,10 @@ FONT = {}
 for _ln in _F.strip().splitlines():
     FONT[_ln[0]] = _ln[2:].split("|")
 FONT[" "] = ["..."] * 5
+for _cy, _la in zip("АВЕКМНОРСТХ", "ABEKMHOPCTX"):   # Cyrillic letters that look Latin
+    FONT[_cy] = FONT[_la]
+FONT["Г"] = "#####|#....|#....|#....|#....".split("|")
+FONT["Я"] = ".####|#...#|.####|.#..#|#...#".split("|")
 
 
 def big_width(s):
@@ -1273,6 +1286,120 @@ WIDE_CH = re.compile("[\u1100-\u115f\u2e80-\u303e\u3041-\u33ff\u3400-\u4dbf\u4e0
 ZH_DUR = 1.0     # how long the screen stays in Chinese
 ZH_TEAR = 0.15   # at each end, the two versions tear into each other
 
+# Ctrl-E: a Soviet red alert. The same words in Russian, kept about as long as the English so
+# the panels still fit.
+RU = {
+    "HACKTERM": "ХАКТЕРМ", "GLOBAL NODE MAP": "КАРТА УЗЛОВ", "NETWORK MAP": "КАРТА СЕТИ", "RADAR": "РАДАР",
+    "TRACEROUTE": "ТРАССИРОВКА", "MEMORY": "ПАМЯТЬ", "TERMINAL": "ТЕРМИНАЛ", "PASSWORD CRACKER": "ВЗЛОМ ПАРОЛЕЙ",
+    "SYSTEMS": "СИСТЕМЫ", "LIVE": "ЭФИР", "FIREWALL LAYERS": "СЛОИ ЗАЩИТЫ", "PORT SCAN": "СКАН ПОРТОВ",
+    "BREACHED": "ВЗЛОМАН", "LOCKED": "ЗАКРЫТ", "OPEN": "ОТКР", "FILT": "ФЛТР", "CLOS": "ЗАКР",
+    "PROXY CHAIN": "ЦЕПЬ ПРОКСИ", "UPTIME": "РАБОТА", "ENTROPY": "ЭНТРОПИЯ", "TARGET": "ЦЕЛЬ",
+    "ATTEMPTS": "ПОПЫТКИ", "RATE": "СКОР", "MODE": "РЕЖИМ", "OP": "ОП", "HOPS": "УЗЛЫ", "LOAD": "НАГР",
+    "chars/s": "симв/с", "auto": "авто", "GPU": "ГПУ", "CPU": "ЦПУ", "NET": "СЕТЬ", "MEM": "ОЗУ",
+    "FOUND": "НАЙДЕН", "UPLINK": "КАНАЛ", "SECURE": "ЗАЩИЩЁН", "PROXIES": "ПРОКСИ", "NODE": "УЗЕЛ",
+    "RECON": "РАЗВЕДКА", "BREACH": "ПРОРЫВ", "ESCALATE": "ЭСКАЛАЦИЯ", "EXFIL": "ВЫВОД", "COVER": "ОТХОД",
+    "NIGHTSHADE": "ПАСЛЁН", "BLACK ICE": "ЧЁРНЫЙ ЛЁД", "GLASS HOUSE": "СТЕКЛЯННЫЙ", "IRON VEIL": "ЖЕЛЕЗНЫЙ",
+    "SILENT ORCHID": "ТИХАЯ ОРХИДЕЯ", "ZERO HOUR": "ЧАС НОЛЬ", "DEAD DROP": "ТАЙНИК", "NEON GHOST": "ПРИЗРАК",
+    "COLD FUSION": "СИНТЕЗ", "PALE HORSE": "БЛЕДНЫЙ КОНЬ",
+    "INTRUSION COUNTERMEASURES ACTIVE": "БОЕВАЯ ТРЕВОГА :: ВСЕМ ПОСТАМ",
+    "grant": "доступ", "alert": "тревога", "trace": "след", "matrix": "матрица", "exfil": "вывод",
+    "theme": "тема", "hints": "советы", "map": "карта", "melt": "плавка", "speed": "скорость",
+    "help": "помощь", "quit": "выход",
+}
+RU_WORDS = re.compile(r"(?<![A-Za-z])(" + "|".join(re.escape(k) for k in sorted(RU, key=len, reverse=True))
+                      + r")(?![A-Za-z])")
+RED_DUR = 2.0     # how long the red alert lasts
+RED_TEAR = 0.15   # at each end, it tears into the normal screen
+RED_STAR = [      # a five-pointed star, drawn in half blocks
+    "    ▄    ",
+    "   ███   ",
+    "▀███████▀",
+    "  █████  ",
+    " ██▀ ▀██ ",
+]
+
+
+def _in_star(px, py, cx, cy, r, turn=0.0):
+    """Whether (px, py) is inside a five-pointed star of radius r at (cx, cy), one point up."""
+    a = math.atan2(px - cx, py - cy) - turn       # 0 straight up
+    d = math.hypot(px - cx, py - cy)
+    k = (a / (2 * math.pi / 5)) % 1.0             # 0 at a point, 0.5 between two
+    reach = r * (1 - 0.62 * (1 - abs(1 - 2 * k)))  # straight edges, near enough
+    return d <= reach
+
+
+class Emblem:
+    """Ctrl-E's map panel: a red star in a slowly turning gold cog wheel, drawn in half blocks."""
+
+    def pixel(self, u, v, t, gold, red):
+        """The colour at (u, v), with u and v running -1 to 1 and v up; None for none."""
+        r = math.hypot(u, v)
+        tooth = math.cos((math.atan2(v, u) + t * 0.6) * 12) > 0.2
+        if 0.68 <= r <= 0.86 or (0.86 < r <= 1.0 and tooth):
+            return gold
+        if _in_star(u, v, 0, 0, 0.6):
+            return red if _in_star(u, v, 0, 0, 0.48) else gold
+        return None
+
+    def draw(self, scr, x0, y0, w, h, th, t):
+        gold, red = th["acc"], th["pri"]
+        size = min(w, 2 * h) / 2 * 0.95                 # half blocks: two pixels a cell, about square
+        cx, cy = x0 + w / 2, y0 * 2 + h
+        for yy in range(h):
+            for xx in range(w):
+                i = (y0 + yy) * scr.w + x0 + xx
+                if not (0 <= i < len(scr.bg)):
+                    continue
+                cols = []
+                for half in (0, 1):
+                    u = (x0 + xx + 0.5 - cx) / size
+                    v = -((y0 + yy) * 2 + half + 0.5 - cy) / size
+                    cols.append(self.pixel(u, v, t, gold, red) if abs(u) <= 1.05 and abs(v) <= 1.05 else None)
+                top, bot = cols
+                if top is None and bot is None:
+                    continue
+                if top is not None and bot is not None:
+                    scr.put(x0 + xx, y0 + yy, "▀", top, bot)
+                elif top is not None:
+                    scr.put(x0 + xx, y0 + yy, "▀", top)
+                else:
+                    scr.put(x0 + xx, y0 + yy, "▄", bot)
+
+
+def draw_red_alert(scr, th, p, below=0):
+    """Ctrl-E's card, p seconds in: stars, a big ТРЕВОГА (alarm) and a call to all posts,
+    between hazard stripes. It sits below row below where it fits, to keep the emblem in view."""
+    word = "ТРЕВОГА"
+    bw = big_width(word)
+    star_w = len(RED_STAR[0])
+    wide = bw + 2 * star_w + 14 <= scr.w - 2 and scr.h >= 16
+    w = bw + 2 * star_w + 12 if wide else bw + 8
+    h = 13
+    if w > scr.w - 2 or h > scr.h - 2:
+        return
+    x, y = (scr.w - w) // 2, max((scr.h - h) // 2, min(below, scr.h - h - 2))
+    gold, red = th["acc"], th["pri"]
+    inner = mix(th["bg"], red, 0.1)
+    scr.fill(x - 1, y - 1, w + 2, h + 2, th["bg"])
+    scr.box(x, y, w, h, gold, "★ КРАСНАЯ ТРЕВОГА ★", th["bg"], bg=inner, chip=gold)
+    for xx in range(x + 1, x + w - 1):   # hazard stripes, sliding
+        stripe = (xx + int(p * 12)) % 4 < 2
+        scr.put(xx, y + 1, "▞", gold if stripe else red, inner)
+        scr.put(xx, y + h - 2, "▞", gold if stripe else red, inner)
+    blink = int(p * 6) % 2
+    tx = x + (w - bw) // 2
+    draw_big(scr, tx, y + 3, word, red, mix(th["bg"], red, 0.35), glitch=0.3 if p < 0.3 else 0.03,
+             top=gold if blink else th["hi"])
+    if wide:
+        for k, row in enumerate(RED_STAR):
+            for side in (x + 3, x + w - 3 - star_w):
+                for j, c in enumerate(row):
+                    if c != " ":
+                        scr.put(side + j, y + 3 + k, c, gold if blink else red)
+    sub = "ВСЕМ ПОСТАМ :: БОЕВАЯ ГОТОВНОСТЬ"
+    shown = sub[: int(len(sub) * min(1.0, p / 0.8))]
+    scr.text(x + (w - len(sub)) // 2, y + h - 4, shown, th["hi"], inner)
+
 
 class Mission:
     """The operation shown in the header: five stages that fill as you type. Typing fast gets
@@ -1546,7 +1673,7 @@ HELP_KEYS = [("any key", "type exploit code"), ("Tab", "ACCESS GRANTED"), ("S-Ta
              ("F4", "next theme"), ("F5", "random events on/off"), ("F6", "hide key hints"),
              ("F7 F8", "slower / faster"), ("F9", "next map"), ("F10", "melt a corner"),
              ("F12", "this help"), ("Ctrl-P", "freeze frame"), ("Ctrl-R", "CRT scanlines"),
-             ("Ctrl-F", "glitch into Chinese"), ("Esc Esc", "quit")]
+             ("Ctrl-F", "glitch into Chinese"), ("Ctrl-E", "Soviet red alert"), ("Esc Esc", "quit")]
 HELP_TIPS = [("--target NAME", "your own target"), ("--theme synthwave", "neon theme"),
              ("--no-boot + F6", "for a prank"), ("--crt", "start with scanlines")]
 
@@ -1623,6 +1750,8 @@ def parse_keys(s):
             keys.append("CRT")      # Ctrl-R
         elif c == "\x06":
             keys.append("ZH")       # Ctrl-F
+        elif c == "\x05":
+            keys.append("RED")      # Ctrl-E
         else:
             keys.append("TYPE")
         i += 1
@@ -1866,6 +1995,10 @@ class App:
         self.zh_at = -99       # Ctrl-F: when the screen last glitched into Chinese
         self.next_zh = None    # the screensaver's next one
         self.zh_dice = random.Random(2600)
+        self.red_at = -99      # Ctrl-E: when the Soviet red alert started
+        self.red_on = False    # while a red alert frame is being drawn
+        self.red_flash = False
+        self.emblem = Emblem()  # what the map panel shows during it
 
     def theme_index(self, n):
         """The position in self.themes of theme n as --theme numbers them (see THEME_NAMES)."""
@@ -1875,6 +2008,8 @@ class App:
 
     @property
     def th(self):
+        if self.red_on:
+            return SOVIET_FLASH if self.red_flash else SOVIET
         if self.saver:
             if self.ti not in self.saver_themes:
                 self.saver_themes[self.ti] = saver_theme(self.themes[self.ti])
@@ -1903,6 +2038,10 @@ class App:
         elif name == "zh":
             self.glitch_until = 0   # the tear is the glitch
             self.zh_at = t
+        elif name == "red":
+            self.glitch_until = 0   # it brings its own
+            self.red_at = t
+            self.alarm_until = t + RED_DUR
         elif name == "matrix":
             self.overlay = None
             self.matrix_until = 0 if self.matrix_until > t else t + self.tm["rain_len"]
@@ -1949,6 +2088,8 @@ class App:
             self.trigger("deny", t)
         elif k == "ZH":
             self.trigger("zh", t)
+        elif k == "RED":
+            self.trigger("red", t)
         elif k == "F1":
             self.trigger("trace", t)
         elif k == "F2":
@@ -2057,6 +2198,9 @@ class App:
             if t - t0 < 1.5:   # say so briefly, then get out of the way of the screenshot
                 self.pill(" ◼ FROZEN :: any key resumes ", th)
             return
+        if 0 <= t - self.red_at < RED_DUR:
+            self.draw_red(t)
+            return
         zh = 0 <= t - self.zh_at < ZH_DUR
         if zh != bool(scr.lang):   # a clean slate when the language changes
             scr.prev = None
@@ -2080,6 +2224,34 @@ class App:
             self.effects(t)
         if scr.wide:
             scr.fix_wide()
+
+    def draw_red(self, t):
+        """Ctrl-E: two seconds of a Soviet red alert, tearing in and out like the Chinese glitch."""
+        scr = self.scr
+        p = t - self.red_at
+        if scr.lang is not RU:   # a clean slate when it starts
+            scr.prev = None
+        tear = p < RED_TEAR or p > RED_DUR - RED_TEAR
+        if tear:   # the normal frame too, with the same dice, to tear the two together
+            state = R.getstate()
+            scr.lang = None
+            self.draw_frame(t)
+            en = (scr.ch[:], scr.fg[:], scr.bg[:])
+            R.setstate(state)
+        scr.lang = RU
+        self.red_on, self.red_flash = True, int(p * 4) % 2 == 1
+        try:
+            if self.draw_frame(t):
+                if self.phase == "main":
+                    mx, my, mw, mh = layout(scr.w, scr.h, *self.layout_args())["map"]
+                    draw_red_alert(scr, self.th, p, my + mh)
+                if tear:
+                    self.tear(en, t)
+                if p < 0.3 or R.random() < 0.2:   # tears, but the card stays readable
+                    self.glitch()
+                self.effects(t, crt=True)
+        finally:
+            self.red_on = False
 
     def tear(self, en, t):
         """Bands of rows from the English frame, some shifted sideways, over the Chinese one."""
@@ -2131,10 +2303,10 @@ class App:
             self.draw_melt(t)
         return True
 
-    def effects(self, t):
+    def effects(self, t, crt=False):
         if t < self.glitch_until:
             self.glitch()
-        if self.crt:
+        if self.crt or crt:
             self.crt_fx()
 
     def pill(self, s, th):
@@ -2278,12 +2450,12 @@ class App:
 
         # panels: a tinted title chip, a detail after it and a live reading at the right
         lay = layout(W, H, *self.layout_args())
-        view = self.maps[self.mi]
+        view = self.emblem if self.red_on else self.maps[self.mi]
         spin = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(t * 12) % 10]
         chip = th["alert"] if alarm else mix(th["bg"], th["pri"], 0.8)
         if self.saver:
             chip = mix(th["bg"], th["pri"], 0.08)
-        name, _, place = view.title(t).partition(" :: ")
+        name, _, place = ("ШТАБ :: КРАСНАЯ ЗВЕЗДА" if self.red_on else view.title(t)).partition(" :: ")
         cps = sum(n for kt, n in self.typed if t - kt < 2.0) / 2.0
         found = self.crack.done_t is not None
         live = "●" if int(t * 2) % 2 else "○"

@@ -1,5 +1,9 @@
 # Changelog
 
+## [Unreleased]
+
+- `Ctrl-E` sets off a Soviet red alert for two seconds.
+
 ## [0.0.7] - 2026-12-13 — The Facelift
 
 hackterm has a whole new look.

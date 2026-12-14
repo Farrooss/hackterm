@@ -80,6 +80,7 @@ You can check your download against the `SHA256SUMS` file in each release.
 | `Ctrl-P` | freeze the frame, for a clean screenshot (any key carries on) |
 | `Ctrl-R` | CRT scanlines on or off |
 | `Ctrl-F` | glitch into Chinese for a second (it also happens on its own now and then) |
+| `Ctrl-E` | a Soviet red alert: two seconds of red, sirens and Cyrillic |
 | `Esc Esc` or `Ctrl-C` | quit |
 
 **For a prank:** run `hackterm --no-boot`, press `F6` to hide the hints, and start typing.

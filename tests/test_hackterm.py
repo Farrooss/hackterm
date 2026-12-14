@@ -197,6 +197,29 @@ class Features(unittest.TestCase):
                 if c == "":
                     self.assertTrue(i % w and hk.WIDE_CH.match(ch[i - 1]), (t, i))
 
+    def test_ctrl_e_sets_off_a_soviet_red_alert_for_two_seconds(self):
+        self.assertEqual(hk.parse_keys("\x05"), ["RED"])
+        app = self.app()
+        for k in range(30):
+            app.on_key("TYPE", k / 10)
+            app.update(0.1, k / 10)
+        pos = app.typer.pos
+        normal_bg = app.th["bg"]
+        app.on_key("RED", 3.0)
+        self.assertEqual(app.typer.pos, pos)          # Ctrl-E types nothing
+        for t, red in ((3.5, True), (4.0, True), (4.8, True), (5.1, False)):   # past the tears
+            app.update(0.05, t)
+            app.draw(t)
+            text = "".join(app.scr.ch)
+            self.assertEqual("ТРЕВОГА" in text.replace("█", "") or "ТЕРМИНАЛ" in text, red, t)
+            self.assertIn("#include", text)            # the code stays as it is
+            if red:
+                self.assertIn("КРАСНАЯ ТРЕВОГА", text)
+                self.assertNotIn(normal_bg, app.scr.bg)   # all of it turns red
+            else:
+                self.assertIn("TERMINAL", text)
+        self.assertEqual(app.th["bg"], normal_bg)       # and the theme is back
+
     def test_wide_characters_render_to_the_terminal_width(self):
         app = self.app()
         app.on_key("ZH", 1.0)

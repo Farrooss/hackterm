@@ -9,7 +9,7 @@ F9 cycle map panel (globe, network, radar, traceroute)
 F10 melt a corner of the screen     F12 help card
 Ctrl-P freeze the frame (for screenshots)     Ctrl-R CRT scanlines
 Ctrl-F glitch into Chinese for a second (also happens on its own now and then)
-Ctrl-E Soviet red alert: two seconds of sirens, red stars and Cyrillic
+Ctrl-E Soviet red alert: two seconds of sirens, red stars and Cyrillic (also on its own now and then)
 Esc Esc / Ctrl-C -> quit      (--screensaver: any key quits)
 """
 import argparse
@@ -2186,7 +2186,7 @@ class App:
         if self.auto_events and t > self.next_event:
             self.next_event = t + R.uniform(60, 120)
             if quiet:
-                self.trigger(R.choice(["trace", "exfil", "grant", "deny", "zh"]), t)
+                self.trigger(R.choice(["trace", "exfil", "grant", "deny", "zh", "red"]), t)
                 self.last_popup = t
 
     # ── draw

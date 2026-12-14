@@ -29,7 +29,7 @@ screensaver.
 - **Code** in C, assembly, Python and shell, typed out as you mash keys. It keeps going if you stop.
 - **A map panel** you can switch with `F9`: a globe with connection arcs, a network you hop through, a radar sweep, or a traceroute across the world.
 - **A memory dump** that sometimes shows passwords and keys, and **a cracker** that guesses a password one character at a time.
-- **Events** like ACCESS GRANTED, INTRUSION ALERT, a trace countdown, a fake download, matrix rain, and a one-second glitch into a Chinese version of the screen (`Ctrl-F`, or now and then on its own, screensaver included; it needs a font with Chinese characters).
+- **Events** like ACCESS GRANTED, INTRUSION ALERT, a trace countdown, a fake download, matrix rain, and a one-second glitch into a Chinese version of the screen (`Ctrl-F`, or now and then on its own, screensaver included; it needs a font with Chinese characters), and a two-second Soviet red alert (`Ctrl-E`, or now and then on its own).
 - **A mission** in the header: a made-up operation against a made-up target (or yours, with `--target`) that goes through recon, breach, escalate, exfil and cover as you type, and ends with MISSION COMPLETE.
 - **Small touches:** a boot sequence that ends with a padlock opening, screen-tear glitches, and once in a while a corner of the screen melts.
 - **Seven themes:** green, amber, cyber, red team, synthwave, ghost, and your [Omarchy](https://omarchy.org) theme if you use it. `Ctrl-R` adds CRT scanlines to any of them.
@@ -82,7 +82,7 @@ You can check your download against the `SHA256SUMS` file in each release.
 | `Ctrl-P` | freeze the frame, for a clean screenshot (any key carries on) |
 | `Ctrl-R` | CRT scanlines on or off |
 | `Ctrl-F` | glitch into Chinese for a second (it also happens on its own now and then) |
-| `Ctrl-E` | a Soviet red alert: two seconds of red, sirens and Cyrillic |
+| `Ctrl-E` | a Soviet red alert: two seconds of red, sirens and Cyrillic (it also happens on its own now and then) |
 | `Esc Esc` or `Ctrl-C` | quit |
 
 **For a prank:** run `hackterm --no-boot`, press `F6` to hide the hints, and start typing.

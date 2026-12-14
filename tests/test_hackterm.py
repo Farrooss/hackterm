@@ -256,10 +256,11 @@ class Features(unittest.TestCase):
         for k in range(400):                       # the random events now include it
             app.next_event = app.last_popup = -999
             app.overlay = None
-            app.zh_at = -99
+            app.zh_at = app.red_at = -99
             app.update(0.1, 1000.0 + k * 200)
-            seen.add("zh" if app.zh_at > 0 else type(app.overlay).__name__)
+            seen.add("zh" if app.zh_at > 0 else "red" if app.red_at > 0 else type(app.overlay).__name__)
         self.assertIn("zh", seen)
+        self.assertIn("red", seen)                 # and the Soviet red alert
 
     def test_freeze_holds_the_frame(self):
         app = self.app()

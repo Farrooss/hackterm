@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- `Ctrl-E` sets off a Soviet red alert for two seconds.
+- `Ctrl-E` sets off a Soviet red alert for two seconds. It also happens on its own now and then.
 
 ## [0.0.7] - 2026-12-13 — The Facelift
 

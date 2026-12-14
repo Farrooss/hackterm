@@ -17,6 +17,7 @@ None of it is real. hackterm makes no network connections and doesn't touch your
 - [Themes](#themes)
 - [CRT scanlines](#crt-scanlines)
 - [Chinese glitch](#chinese-glitch)
+- [Soviet red alert](#soviet-red-alert)
 - [Melt](#melt)
 - [Help card](#help-card)
 - [Freeze frame](#freeze-frame)
@@ -110,6 +111,14 @@ then. It needs a font with Chinese characters.
 
 <img src="guide/chinese.gif" alt="The screen glitching into Chinese and back">
 
+## Soviet red alert
+
+`Ctrl-E` sets off a Soviet red alert for two seconds. The screen turns red and black and switches
+to Russian, a siren flashes, and a red star in a turning cog wheel fills the map panel. It also
+happens on its own now and then.
+
+<img src="guide/red-alert.gif" alt="The screen going into a Soviet red alert and back">
+
 ## Melt
 
 `F10` melts a corner of the screen like hot wax, then snaps it back. Once in a while it happens on
@@ -143,7 +152,7 @@ its own.
 
 ## Random events
 
-Left alone, hackterm sets off a trace, a download, a banner or a glitch now and then, and the screen
+Left alone, hackterm sets off a trace, a download, a banner, a glitch or a red alert now and then, and the screen
 tears for a moment. `F5` turns the random events off or back on.
 
 <img src="guide/auto.gif" alt="F5 turning random events off">

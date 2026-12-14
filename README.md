@@ -36,6 +36,8 @@ screensaver.
 
 ![The four map panels: globe, network, radar and traceroute](assets/maps.png)
 
+For a GIF of every feature, see the [guide](docs/GUIDE.md).
+
 ## Install
 
 Download the package for your distro from the [latest release](https://github.com/Farrooss/hackterm/releases/latest), then:

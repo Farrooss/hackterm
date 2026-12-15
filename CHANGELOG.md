@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - `Ctrl-E` sets off a Soviet red alert for two seconds. It also happens on its own now and then.
+- The help card speaks hacker now.
 
 ## [0.0.7] - 2026-12-13 — The Facelift
 

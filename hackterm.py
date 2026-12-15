@@ -1670,9 +1670,9 @@ class Exfil(Overlay):
 
 HELP_KEYS = [("any key", "inject payload"), ("Tab", "force ACCESS GRANTED"), ("S-Tab", "trip INTRUSION ALERT"),
              ("F1", "trace & bounce proxies"), ("F2", "jack into the matrix"), ("F3", "exfiltrate the data"),
-             ("F4", "swap terminal skin"), ("F5", "toggle chaos mode"), ("F6", "go stealth, hide hints"),
+             ("F4", "swap terminal skin"), ("F5", "toggle autopilot"), ("F6", "go stealth, hide hints"),
              ("F7 F8", "throttle / overclock"), ("F9", "switch target grid"), ("F10", "corrupt a sector"),
-             ("F12", "open field manual"), ("Ctrl-P", "freeze the feed"), ("Ctrl-R", "old-school CRT mode"),
+             ("F12", "this field manual"), ("Ctrl-P", "freeze the feed"), ("Ctrl-R", "old-school CRT mode"),
              ("Ctrl-F", "hijacked by Beijing"), ("Ctrl-E", "red alert from Moscow"), ("Esc Esc", "wipe logs and vanish")]
 HELP_TIPS = [("--target NAME", "pick your mark"), ("--theme synthwave", "neon skin"),
              ("--no-boot + F6", "silent prank mode"), ("--crt", "boot in CRT mode")]

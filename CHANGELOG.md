@@ -1,9 +1,10 @@
 # Changelog
 
-## [Unreleased]
+## [0.0.8] - 2026-12-15 — Red Alert
 
-- `Ctrl-E` sets off a Soviet red alert for two seconds. It also happens on its own now and then.
+- `Ctrl-E` sets off a Soviet red alert, and it sometimes happens on its own.
 - The help card speaks hacker now.
+- A new guide shows every feature.
 
 ## [0.0.7] - 2026-12-13 — The Facelift
 

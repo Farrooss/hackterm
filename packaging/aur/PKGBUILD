@@ -8,7 +8,7 @@ url="https://github.com/Farrooss/hackterm"
 license=('MIT')
 depends=('python')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
-sha256sums=('SKIP')
+sha256sums=('54c0cd2498e44264c9df50c1fa3a689803fe2be8604380ac26e2084f1fc21e9c')
 
 check() {
   cd "$pkgname-$pkgver"
